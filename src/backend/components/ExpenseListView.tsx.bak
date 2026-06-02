@@ -1,0 +1,218 @@
+'use client'
+
+import React from 'react'
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import type { ExpenseListState, ExpenseListHandlers } from '@/backend/hooks/useExpenseList'
+
+interface Props {
+  state: ExpenseListState
+  handlers: ExpenseListHandlers
+}
+
+export const ExpenseListView = ({ state, handlers }: Props) => {
+  const { 
+    filters, 
+    data, 
+    summary, 
+    total, 
+    page, 
+    pageSize, 
+    totalPages, 
+    loading, 
+    deleteConfirmId, 
+    deleting,
+    categoryLabels,
+    sourceTypeLabels,
+    paymentMethodLabels 
+  } = state;
+
+  return (
+    <div>
+      {/* Top Action & Summary Bar */}
+      <section>
+        <div>
+          <h2>Expense Operations</h2>
+          <div>
+            <div>
+              <p>Total Aggregated Expenses</p>
+              <p>{summary.total_aggregated.toFixed(2)}</p>
+            </div>
+            <div>
+              <p>System-Generated Total</p>
+              <p>{summary.total_system_generated.toFixed(2)}</p>
+            </div>
+            <div>
+              <p>Manual Expenses Total</p>
+              <p>{summary.total_manual.toFixed(2)}</p>
+            </div>
+          </div>
+        </div>
+        <div>
+          <Button variant="secondary" onClick={handlers.handleGoToAnalytics}>View Analytics Dashboard</Button>
+          <Button variant="default" onClick={handlers.handleGoToCreate}>Create Manual Expense</Button>
+        </div>
+      </section>
+
+      {/* Filter Control Panel */}
+      <section>
+        <div>
+          <Input 
+            type="date" 
+            value={filters.startDate} 
+            onChange={(e) => handlers.handleFilterChange('startDate', e.target.value)} 
+            placeholder="Start Date"
+          />
+          <Input 
+            type="date" 
+            value={filters.endDate} 
+            onChange={(e) => handlers.handleFilterChange('endDate', e.target.value)} 
+            placeholder="End Date"
+          />
+          <Select 
+            value={filters.category} 
+            onValueChange={(val) => handlers.handleFilterChange('category', val === 'ALL' ? '' : val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Categories" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Categories</SelectItem>
+              <SelectItem value="RAW_MATERIAL">{categoryLabels.RAW_MATERIAL}</SelectItem>
+              <SelectItem value="PAYROLL">{categoryLabels.PAYROLL}</SelectItem>
+              <SelectItem value="EXTERNAL">{categoryLabels.EXTERNAL}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select 
+            value={filters.sourceType} 
+            onValueChange={(val) => handlers.handleFilterChange('sourceType', val === 'ALL' ? '' : val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Sources" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Sources</SelectItem>
+              <SelectItem value="MANUAL">{sourceTypeLabels.MANUAL}</SelectItem>
+              <SelectItem value="MATERIAL_PURCHASE">{sourceTypeLabels.MATERIAL_PURCHASE}</SelectItem>
+              <SelectItem value="SALARY_PAYMENT">{sourceTypeLabels.SALARY_PAYMENT}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Input 
+            type="text" 
+            value={filters.keyword} 
+            onChange={(e) => handlers.handleFilterChange('keyword', e.target.value)} 
+            placeholder="Sub-category keyword..."
+          />
+        </div>
+        <div>
+          <Button variant="outline" onClick={handlers.handleClearFilters}>Clear Parameters</Button>
+          <Button variant="default" onClick={handlers.handleApplyFilters}>Apply Filters</Button>
+        </div>
+      </section>
+
+      {/* Expense Data Grid */}
+      <section>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Category</TableHead>
+              <TableHead>Sub-category</TableHead>
+              <TableHead>Description</TableHead>
+              <TableHead>Amount</TableHead>
+              <TableHead>Source Type</TableHead>
+              <TableHead>Payment Method</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={8}>Loading data...</TableCell>
+              </TableRow>
+            ) : data.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8}>No expense records found.</TableCell>
+              </TableRow>
+            ) : (
+              data.map((item) => (
+                <TableRow key={item.expense_id}>
+                  <TableCell>{item.expense_date.substring(0, 10)}</TableCell>
+                  <TableCell>{categoryLabels[item.expense_category]}</TableCell>
+                  <TableCell>{item.expense_subCategory || '-'}</TableCell>
+                  <TableCell>{item.expense_description}</TableCell>
+                  <TableCell>{item.expense_amount.toFixed(2)}</TableCell>
+                  <TableCell>{sourceTypeLabels[item.expense_sourceType]}</TableCell>
+                  <TableCell>
+                    {item.expense_paymentMethod ? paymentMethodLabels[item.expense_paymentMethod] : '-'}
+                  </TableCell>
+                  <TableCell>
+                    {item.expense_sourceType === 'MANUAL' ? (
+                      <div>
+                        <Button variant="ghost" size="sm" onClick={() => handlers.handleGoToEdit(item.expense_id)}>
+                          Edit
+                        </Button>
+                        <Button variant="destructive" size="sm" onClick={() => handlers.setDeleteConfirmId(item.expense_id)}>
+                          Delete
+                        </Button>
+                      </div>
+                    ) : (
+                      <span>System Locked / Read-Only</span>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+
+        {/* Grid Footer - Pagination */}
+        <div>
+          <p>
+            Showing {total === 0 ? 0 : (page - 1) * pageSize + 1} - {Math.min(page * pageSize, total)} of {total}
+          </p>
+          <div>
+            <Button 
+              variant="outline" 
+              onClick={() => handlers.handlePageChange(Math.max(1, page - 1))} 
+              disabled={page === 1 || loading}
+            >
+              Previous
+            </Button>
+            <span>Page {page} of {totalPages}</span>
+            <Button 
+              variant="outline" 
+              onClick={() => handlers.handlePageChange(Math.min(totalPages, page + 1))} 
+              disabled={page >= totalPages || loading}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deleteConfirmId} onOpenChange={(open) => !open && handlers.setDeleteConfirmId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete Expense</DialogTitle>
+          </DialogHeader>
+          <p>Are you sure you want to delete this expense record? This action cannot be undone.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setDeleteConfirmId(null)} disabled={deleting}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handlers.confirmDelete} disabled={deleting}>
+              {deleting ? 'Deleting...' : 'Confirm'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

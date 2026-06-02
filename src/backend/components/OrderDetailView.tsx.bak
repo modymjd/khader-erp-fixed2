@@ -1,0 +1,406 @@
+'use client'
+import React from 'react'
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import type { OrderDetailState, OrderDetailHandlers } from '@/backend/hooks/useOrderDetail'
+
+interface Props {
+  state: OrderDetailState
+  handlers: OrderDetailHandlers
+}
+
+export const OrderDetailView = ({ state, handlers }: Props) => {
+  const { 
+    orderData, 
+    loading, 
+    error, 
+    isInvoiceDialogOpen, 
+    statusConfirmDialog, 
+    nextLinearStatus, 
+    canCancel, 
+    totalQuantity,
+    ORDER_STATUS_MAP,
+    ORDER_PAYMENT_STATUS_MAP,
+    PAYMENT_METHOD_MAP,
+    RETURN_TYPE_MAP,
+    RETURN_STATUS_MAP,
+    STATUS_SEQUENCE
+  } = state;
+
+  if (loading) {
+    return <div>Loading order details...</div>;
+  }
+
+  if (error || !orderData) {
+    return <div>{error || 'No data available'}</div>;
+  }
+
+  return (
+    <article>
+      {/* 1. Global Command Bar */}
+      <header>
+        <div>
+          <h1>{orderData.orderCode}</h1>
+          <Badge variant="outline">{ORDER_STATUS_MAP[orderData.status]}</Badge>
+          <Badge variant="secondary">{ORDER_PAYMENT_STATUS_MAP[orderData.paymentStatus]}</Badge>
+        </div>
+        <div>
+          <Button 
+            variant="outline" 
+            disabled={!['DRAFT', 'PENDING'].includes(orderData.status)}
+            onClick={handlers.handleEditOrder}
+          >
+            Edit Order
+          </Button>
+          <Button variant="outline" onClick={handlers.handlePrint}>
+            Export PDF
+          </Button>
+          <Button variant="default" onClick={handlers.handlePreviewInvoice}>
+            {orderData.invoiceSnapshot ? "Preview Invoice" : "Generate Invoice"}
+          </Button>
+        </div>
+      </header>
+
+      {/* 2. Strategic Context Layout (Top Section) */}
+      <section>
+        {/* Block A: Entity Snapshot */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Customer & Context</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl>
+              <dt>Customer:</dt>
+              <dd>{orderData.customer.name} ({orderData.customer.customerCode}) - {orderData.customer.status}</dd>
+              
+              <dt>Order Date:</dt>
+              <dd>{orderData.orderDate.split('T')[0]}</dd>
+              
+              <dt>Delivery Date:</dt>
+              <dd>{orderData.deliveryDate ? orderData.deliveryDate.split('T')[0] : 'N/A'}</dd>
+              
+              <dt>Invoice Number:</dt>
+              <dd>{orderData.invoiceNumber || 'Not Generated'}</dd>
+            </dl>
+          </CardContent>
+        </Card>
+
+        {/* Block B: Workflow & State Engine */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Order Lifecycle</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ol>
+              {STATUS_SEQUENCE.map((statusStep) => (
+                <li key={statusStep}>
+                  {statusStep === orderData.status ? 
+                    <strong>{ORDER_STATUS_MAP[statusStep]} (Current)</strong> : 
+                    ORDER_STATUS_MAP[statusStep]
+                  }
+                </li>
+              ))}
+              {['CANCELLED', 'RETURNED'].includes(orderData.status) && (
+                <li><strong>{ORDER_STATUS_MAP[orderData.status]} (Terminal)</strong></li>
+              )}
+            </ol>
+            
+            <div>
+              {nextLinearStatus && (
+                <Button onClick={() => handlers.setStatusConfirmDialog({ open: true, nextStatus: nextLinearStatus })}>
+                  Advance to {ORDER_STATUS_MAP[nextLinearStatus]}
+                </Button>
+              )}
+              {canCancel && (
+                <Button variant="destructive" onClick={() => handlers.setStatusConfirmDialog({ open: true, nextStatus: 'CANCELLED' })}>
+                  Cancel Order
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 3. Core Data Layout (Main Body) */}
+      <section>
+        <div>
+          {/* Module 1: Order Items Matrix */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Order Items</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Code</TableHead>
+                    <TableHead>Product</TableHead>
+                    <TableHead>Unit Price</TableHead>
+                    <TableHead>Qty</TableHead>
+                    <TableHead>Discount</TableHead>
+                    <TableHead>Tax</TableHead>
+                    <TableHead>Line Total</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {orderData.items.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7}>No items found.</TableCell>
+                    </TableRow>
+                  ) : (
+                    orderData.items.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell>{item.productCode}</TableCell>
+                        <TableCell>{item.productName}</TableCell>
+                        <TableCell>{item.unitPrice.toFixed(2)}</TableCell>
+                        <TableCell>{item.quantity.toFixed(3)}</TableCell>
+                        <TableCell>{item.discountAmount.toFixed(2)}</TableCell>
+                        <TableCell>{item.taxAmount.toFixed(2)}</TableCell>
+                        <TableCell>{item.lineTotal.toFixed(2)}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+                {orderData.items.length > 0 && (
+                  <TableBody>
+                    <TableRow>
+                      <TableCell colSpan={3}><strong>Total Quantity</strong></TableCell>
+                      <TableCell colSpan={4}><strong>{totalQuantity.toFixed(3)}</strong></TableCell>
+                    </TableRow>
+                  </TableBody>
+                )}
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Module 2: Transaction Ledger */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Transaction Ledger</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Tabs defaultValue="payments">
+                <TabsList>
+                  <TabsTrigger value="payments">Payment Records</TabsTrigger>
+                  <TabsTrigger value="returns">Return Records</TabsTrigger>
+                </TabsList>
+                
+                <TabsContent value="payments">
+                  <div>
+                    <Button 
+                      disabled={orderData.remainingAmount <= 0}
+                      onClick={handlers.handleRegisterPayment}
+                    >
+                      Register Payment
+                    </Button>
+                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Code</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Method</TableHead>
+                        <TableHead>Amount</TableHead>
+                        <TableHead>Reference</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {orderData.payments.length === 0 ? (
+                        <TableRow><TableCell colSpan={5}>No payment records.</TableCell></TableRow>
+                      ) : (
+                        orderData.payments.map((payment) => (
+                          <TableRow key={payment.id}>
+                            <TableCell>{payment.paymentCode}</TableCell>
+                            <TableCell>{payment.paymentDate.split('T')[0]}</TableCell>
+                            <TableCell>{PAYMENT_METHOD_MAP[payment.paymentMethod]}</TableCell>
+                            <TableCell>{payment.allocatedAmount.toFixed(2)}</TableCell>
+                            <TableCell>{payment.reference || '-'}</TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TabsContent>
+                
+                <TabsContent value="returns">
+                  <div>
+                    <Button 
+                      disabled={!['DELIVERED', 'COMPLETED', 'RETURNED'].includes(orderData.status)}
+                      onClick={handlers.handleInitiateReturn}
+                    >
+                      Initiate Return
+                    </Button>
+                  </div>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Code</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Financial Impact</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {orderData.returns.length === 0 ? (
+                        <TableRow><TableCell colSpan={6}>No return records.</TableCell></TableRow>
+                      ) : (
+                        orderData.returns.map((ret) => (
+                          <TableRow key={ret.id}>
+                            <TableCell>{ret.returnCode}</TableCell>
+                            <TableCell>{ret.returnDate.split('T')[0]}</TableCell>
+                            <TableCell>{RETURN_TYPE_MAP[ret.type]}</TableCell>
+                            <TableCell>{ret.financialImpact.toFixed(2)}</TableCell>
+                            <TableCell>{RETURN_STATUS_MAP[ret.status]}</TableCell>
+                            <TableCell>
+                              <Button variant="secondary" size="sm" onClick={() => handlers.handleViewReturn(ret.id)}>
+                                View
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TabsContent>
+              </Tabs>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Right Column: Aggregation & Meta Panel */}
+        <aside>
+          <Card>
+            <CardHeader>
+              <CardTitle>Financial Summary</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl>
+                <dt>Subtotal:</dt><dd>{orderData.subtotalAmount.toFixed(2)}</dd>
+                <dt>Discount:</dt><dd>{orderData.discountAmount.toFixed(2)}</dd>
+                <dt>Tax:</dt><dd>{orderData.taxAmount.toFixed(2)}</dd>
+                
+                <dt><strong>Grand Total:</strong></dt>
+                <dd><strong>{orderData.totalAmount.toFixed(2)}</strong></dd>
+                
+                <dt>Paid Amount:</dt><dd>{orderData.paidAmount.toFixed(2)}</dd>
+                
+                <dt><strong>Remaining Amount:</strong></dt>
+                <dd><strong>{orderData.remainingAmount.toFixed(2)}</strong></dd>
+              </dl>
+              {orderData.remainingAmount > 0 && (
+                <Button onClick={handlers.handleRegisterPayment}>
+                  Clear Balance
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Internal Notes</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p>{orderData.notes || 'No internal notes provided.'}</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Audit Data</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl>
+                <dt>Created By:</dt>
+                <dd>{orderData.audit.createdByName || 'System'}</dd>
+                <dt>Created At:</dt>
+                <dd>{new Date(orderData.audit.createdAt).toLocaleString()}</dd>
+                <dt>Last Updated:</dt>
+                <dd>{new Date(orderData.audit.updatedAt).toLocaleString()}</dd>
+              </dl>
+            </CardContent>
+          </Card>
+        </aside>
+      </section>
+
+      {/* Hidden Dialogs */}
+      <Dialog open={statusConfirmDialog.open} onOpenChange={(open) => !open && handlers.setStatusConfirmDialog({ open: false, nextStatus: null })}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Status Change</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to change the order status to <strong>{statusConfirmDialog.nextStatus ? ORDER_STATUS_MAP[statusConfirmDialog.nextStatus] : ''}</strong>?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setStatusConfirmDialog({ open: false, nextStatus: null })}>Cancel</Button>
+            <Button variant="default" onClick={handlers.handleAdvanceStatus}>Confirm</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isInvoiceDialogOpen} onOpenChange={handlers.setIsInvoiceDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Invoice Preview</DialogTitle>
+          </DialogHeader>
+          {orderData.invoiceSnapshot ? (
+            <div>
+              <section>
+                <h3>Bill To</h3>
+                <p>{orderData.invoiceSnapshot.customer.name}</p>
+                {orderData.invoiceSnapshot.customer.phone && <p>{orderData.invoiceSnapshot.customer.phone}</p>}
+                {orderData.invoiceSnapshot.customer.address && <p>{orderData.invoiceSnapshot.customer.address}</p>}
+              </section>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Item</TableHead>
+                    <TableHead>Qty</TableHead>
+                    <TableHead>Price</TableHead>
+                    <TableHead>Total</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {orderData.invoiceSnapshot.items.map((it, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell>{it.productName}</TableCell>
+                      <TableCell>{it.quantity}</TableCell>
+                      <TableCell>{it.unitPrice.toFixed(2)}</TableCell>
+                      <TableCell>{it.lineTotal.toFixed(2)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <section>
+                <dl>
+                  <dt>Subtotal:</dt><dd>{orderData.invoiceSnapshot.totals.subtotal.toFixed(2)}</dd>
+                  <dt>Discount:</dt><dd>{orderData.invoiceSnapshot.totals.discount.toFixed(2)}</dd>
+                  <dt>Tax:</dt><dd>{orderData.invoiceSnapshot.totals.tax.toFixed(2)}</dd>
+                  <dt><strong>Total:</strong></dt><dd><strong>{orderData.invoiceSnapshot.totals.total.toFixed(2)}</strong></dd>
+                </dl>
+              </section>
+              {orderData.invoiceSnapshot.notes && (
+                <section>
+                  <h3>Notes</h3>
+                  <p>{orderData.invoiceSnapshot.notes}</p>
+                </section>
+              )}
+            </div>
+          ) : (
+            <DialogDescription>No invoice snapshot found.</DialogDescription>
+          )}
+          <DialogFooter>
+            <Button onClick={() => handlers.setIsInvoiceDialogOpen(false)}>Close</Button>
+            <Button variant="outline" onClick={handlers.handlePrint}>Print Invoice</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </article>
+  );
+}

@@ -1,0 +1,279 @@
+'use client'
+
+import React from 'react';
+import type { AuditActionType } from '@/backend/actions/AuditLogs';
+import type { AuditLogsState, AuditLogsHandlers } from '@/backend/hooks/useAuditLogs';
+
+// ===== UI Components =====
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
+import { Card, CardContent } from "@/components/ui/card"
+
+interface Props {
+  state: AuditLogsState;
+  handlers: AuditLogsHandlers;
+}
+
+export const AuditLogsView = ({ state, handlers }: Props) => {
+  const { 
+    filterForm, 
+    logs, 
+    total, 
+    currentPage, 
+    loading, 
+    options, 
+    selectedLogId, 
+    selectedLogDetail, 
+    detailLoading, 
+    activeFiltersCount, 
+    totalPages,
+    ACTION_TYPE_LABELS 
+  } = state;
+
+  const {
+    handleFilterChange,
+    handleApplyFilters,
+    handleClearFilters,
+    handlePageChange,
+    handleViewDetail,
+    handleCloseDetail,
+    handleUserClick,
+    handleActionClick,
+    handleEntityClick,
+    handleDateQuickLink
+  } = handlers;
+
+  return (
+    <div>
+      {/* Top Control Panel */}
+      <Card>
+        <CardContent>
+          <div>
+            <div>
+              <Input 
+                placeholder="Search IP, Browser, Entity ID..." 
+                value={filterForm.keyword}
+                onChange={(e) => handleFilterChange('keyword', e.target.value)}
+              />
+              <Input 
+                type="date" 
+                value={filterForm.startDate}
+                onChange={(e) => handleFilterChange('startDate', e.target.value)}
+              />
+              <Input 
+                type="date" 
+                value={filterForm.endDate}
+                onChange={(e) => handleFilterChange('endDate', e.target.value)}
+              />
+              
+              <Select value={filterForm.userId} onValueChange={(v) => handleFilterChange('userId', v === 'ALL' ? '' : v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Users" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Users</SelectItem>
+                  {options.users.map(u => (
+                    <SelectItem key={u.user_id} value={u.user_id}>
+                      {u.user_name} ({u.account})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filterForm.actionType} onValueChange={(v) => handleFilterChange('actionType', v === 'ALL' ? '' : v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Actions" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Actions</SelectItem>
+                  {Object.entries(ACTION_TYPE_LABELS).map(([val, label]) => (
+                    <SelectItem key={val} value={val}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={filterForm.entityType} onValueChange={(v) => handleFilterChange('entityType', v === 'ALL' ? '' : v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="All Modules" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Modules</SelectItem>
+                  {options.entityTypes.map(e => (
+                    <SelectItem key={e} value={e}>{e}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Button onClick={handleClearFilters} disabled={activeFiltersCount === 0} variant="outline">
+                Clear
+              </Button>
+              <Button onClick={handleApplyFilters}>
+                Apply Search
+              </Button>
+            </div>
+
+            {/* Active Filters Indicator */}
+            {activeFiltersCount > 0 && (
+              <div>
+                {filterForm.userId && <Badge variant="secondary">User ID Filtered</Badge>}
+                {filterForm.actionType && <Badge variant="secondary">Action: {ACTION_TYPE_LABELS[filterForm.actionType as AuditActionType]}</Badge>}
+                {filterForm.entityType && <Badge variant="secondary">Module: {filterForm.entityType}</Badge>}
+                {(filterForm.startDate || filterForm.endDate) && <Badge variant="secondary">Date Range Applied</Badge>}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Main Data Grid */}
+      <Card>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Timestamp</TableHead>
+                <TableHead>Actor</TableHead>
+                <TableHead>Action</TableHead>
+                <TableHead>Target Entity</TableHead>
+                <TableHead>Network / Client</TableHead>
+                <TableHead>Operations</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={6}>Loading logs...</TableCell>
+                </TableRow>
+              ) : logs.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6}>No audit logs found.</TableCell>
+                </TableRow>
+              ) : (
+                logs.map((log) => (
+                  <TableRow key={log.log_id}>
+                    <TableCell>
+                      <Button variant="link" onClick={() => handleDateQuickLink(log.created_at)}>
+                        {new Date(log.created_at).toLocaleString()}
+                      </Button>
+                    </TableCell>
+                    <TableCell>
+                      {log.actor ? (
+                        <Button variant="link" onClick={() => handleUserClick(log.actor!.user_id)}>
+                          {log.actor.user_name} ({log.actor.user_role})
+                        </Button>
+                      ) : 'System / Anonymous'}
+                    </TableCell>
+                    <TableCell>
+                      <Button variant="link" onClick={() => handleActionClick(log.action_type)}>
+                        <Badge>{ACTION_TYPE_LABELS[log.action_type]}</Badge>
+                      </Button>
+                    </TableCell>
+                    <TableCell>
+                      <Button variant="link" onClick={() => handleEntityClick(log.entity_type)}>
+                        {log.entity_type}
+                      </Button>
+                      {log.entity_id && ` / ${log.entity_id}`}
+                    </TableCell>
+                    <TableCell>
+                      <div>{log.ip_address || 'Unknown IP'}</div>
+                      <div>{log.browser || 'Unknown Browser'}</div>
+                    </TableCell>
+                    <TableCell>
+                      <Button variant="outline" size="sm" onClick={() => handleViewDetail(log.log_id)}>
+                        Inspect Details
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+
+          {/* Pagination */}
+          {total > 0 && (
+            <div>
+              <Button 
+                variant="outline" 
+                onClick={() => handlePageChange(currentPage - 1)} 
+                disabled={currentPage <= 1 || loading}
+              >
+                Previous
+              </Button>
+              <span>Page {currentPage} of {totalPages} (Total: {total})</span>
+              <Button 
+                variant="outline" 
+                onClick={() => handlePageChange(currentPage + 1)} 
+                disabled={currentPage >= totalPages || loading}
+              >
+                Next
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Inspection Drawer */}
+      <Sheet open={!!selectedLogId} onOpenChange={(open) => !open && handleCloseDetail()}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>
+              {selectedLogDetail ? `${ACTION_TYPE_LABELS[selectedLogDetail.action_type]} - ${selectedLogDetail.entity_type}` : 'Log Details'}
+            </SheetTitle>
+            <SheetDescription>
+              {selectedLogDetail && new Date(selectedLogDetail.created_at).toLocaleString()}
+            </SheetDescription>
+          </SheetHeader>
+
+          {detailLoading ? (
+            <div>Loading details...</div>
+          ) : selectedLogDetail ? (
+            <div>
+              {/* Context Summary Panel */}
+              <Card>
+                <CardContent>
+                  <div>
+                    <div><strong>User:</strong> {selectedLogDetail.actor?.user_name || 'System'} ({selectedLogDetail.actor?.user_id || 'N/A'})</div>
+                    <div><strong>IP Address:</strong> {selectedLogDetail.ip_address || 'N/A'}</div>
+                    <div><strong>Browser:</strong> {selectedLogDetail.browser || 'N/A'}</div>
+                    <div><strong>Event ID:</strong> {selectedLogDetail.log_id}</div>
+                    <div><strong>Entity ID:</strong> {selectedLogDetail.entity_id || 'N/A'}</div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Data Delta / Diff Section */}
+              {selectedLogDetail.action_type === 'UPDATE' ? (
+                <div>
+                  <div>
+                    <h4>Old Value</h4>
+                    <pre>
+                      {JSON.stringify(selectedLogDetail.old_value, null, 2)}
+                    </pre>
+                  </div>
+                  <div>
+                    <h4>New Value</h4>
+                    <pre>
+                      {JSON.stringify(selectedLogDetail.new_value, null, 2)}
+                    </pre>
+                  </div>
+                </div>
+              ) : (
+                /* Single State Section */
+                <div>
+                  <h4>Payload Details</h4>
+                  <pre>
+                    {JSON.stringify(selectedLogDetail.new_value || selectedLogDetail.old_value, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </div>
+          ) : null}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+};

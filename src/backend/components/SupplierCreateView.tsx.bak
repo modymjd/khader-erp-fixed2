@@ -1,0 +1,200 @@
+'use client'
+
+import React from 'react';
+import type { SupplierStatus } from '@/backend/actions/SupplierCreate';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Badge } from "@/components/ui/badge";
+import type { SupplierCreateState, SupplierCreateHandlers } from '@/backend/hooks/useSupplierCreate';
+
+interface Props {
+  state: SupplierCreateState;
+  handlers: SupplierCreateHandlers;
+}
+
+export const SupplierCreateView = ({ state, handlers }: Props) => {
+  const { formData, materialTypes, materialInput, isSubmitting, statusLabels } = state;
+  const {
+    handleFormFieldChange,
+    setMaterialInput,
+    handleAddMaterial,
+    handleMaterialKeyDown,
+    handleRemoveMaterial,
+    handleCancel,
+    handleSave,
+  } = handlers;
+
+  return (
+    <main>
+      <header>
+        <Button 
+          variant="outline" 
+          disabled={isSubmitting} 
+          onClick={handleCancel}
+        >
+          Cancel
+        </Button>
+        <Button 
+          disabled={isSubmitting} 
+          onClick={handleSave}
+        >
+          Save Supplier
+        </Button>
+      </header>
+
+      <article>
+        <section>
+          <Card>
+            <CardHeader>
+              <CardTitle>Supplier Details</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div>
+                <Label htmlFor="supplier_name">Supplier Name *</Label>
+                <Input
+                  id="supplier_name"
+                  value={formData.supplier_name}
+                  onChange={(e) => handleFormFieldChange('supplier_name', e.target.value)}
+                  placeholder="Enter supplier name"
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="supplier_phone">Phone Number</Label>
+                <Input
+                  id="supplier_phone"
+                  value={formData.supplier_phone || ''}
+                  onChange={(e) => handleFormFieldChange('supplier_phone', e.target.value)}
+                  placeholder="Enter phone number"
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="supplier_email">Email Address</Label>
+                <Input
+                  id="supplier_email"
+                  type="email"
+                  value={formData.supplier_email || ''}
+                  onChange={(e) => handleFormFieldChange('supplier_email', e.target.value)}
+                  placeholder="Enter email address"
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="supplier_address">Physical Address</Label>
+                <Textarea
+                  id="supplier_address"
+                  value={formData.supplier_address || ''}
+                  onChange={(e) => handleFormFieldChange('supplier_address', e.target.value)}
+                  placeholder="Enter full physical address"
+                  disabled={isSubmitting}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Supply Profile</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div>
+                <Label htmlFor="material_input">Supplied Material Types</Label>
+                <div>
+                  <Input
+                    id="material_input"
+                    value={materialInput}
+                    onChange={(e) => setMaterialInput(e.target.value)}
+                    onKeyDown={handleMaterialKeyDown}
+                    placeholder="Type material and press Enter"
+                    disabled={isSubmitting}
+                  />
+                  <Button 
+                    type="button" 
+                    variant="secondary" 
+                    onClick={() => handleAddMaterial()} 
+                    disabled={!materialInput.trim() || isSubmitting}
+                  >
+                    Add
+                  </Button>
+                </div>
+                <div>
+                  {materialTypes.length === 0 ? (
+                    <span>No materials added yet.</span>
+                  ) : (
+                    materialTypes.map((material) => (
+                      <Badge 
+                        key={material} 
+                        variant="default"
+                        onClick={() => !isSubmitting && handleRemoveMaterial(material)}
+                      >
+                        {material} &times;
+                      </Badge>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <Label htmlFor="supplier_paymentTerms">Payment Terms</Label>
+                <Textarea
+                  id="supplier_paymentTerms"
+                  value={formData.supplier_paymentTerms || ''}
+                  onChange={(e) => handleFormFieldChange('supplier_paymentTerms', e.target.value)}
+                  placeholder="e.g., Net 30, Due on receipt"
+                  disabled={isSubmitting}
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </section>
+
+        <aside>
+          <Card>
+            <CardHeader>
+              <CardTitle>System Status</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <RadioGroup
+                value={formData.supplier_status}
+                onValueChange={(val) => handleFormFieldChange('supplier_status', val as SupplierStatus)}
+                disabled={isSubmitting}
+              >
+                <div>
+                  <RadioGroupItem value="ACTIVE" id="status_active" />
+                  <Label htmlFor="status_active">{statusLabels.ACTIVE}</Label>
+                </div>
+                <div>
+                  <RadioGroupItem value="INACTIVE" id="status_inactive" />
+                  <Label htmlFor="status_inactive">{statusLabels.INACTIVE}</Label>
+                </div>
+              </RadioGroup>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Internal Notes</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Textarea
+                id="supplier_notes"
+                value={formData.supplier_notes || ''}
+                onChange={(e) => handleFormFieldChange('supplier_notes', e.target.value)}
+                placeholder="Add any internal administrative notes here..."
+                disabled={isSubmitting}
+              />
+            </CardContent>
+          </Card>
+        </aside>
+      </article>
+    </main>
+  );
+};

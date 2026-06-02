@@ -1,0 +1,296 @@
+'use client'
+
+import React from 'react'
+import type { ProductionStatus } from '@/backend/actions/ProductionOrderList'
+import type { ProductionOrderListState, ProductionOrderListHandlers } from '@/backend/hooks/useProductionOrderList'
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem
+} from '@/components/ui/select'
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell
+} from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem
+} from '@/components/ui/dropdown-menu'
+
+const STATUS_LABELS: Record<ProductionStatus, string> = {
+  PLANNED: 'Planned',
+  IN_PROGRESS: 'In Progress',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled'
+}
+
+interface Props {
+  state: ProductionOrderListState
+  handlers: ProductionOrderListHandlers
+}
+
+export const ProductionOrderListView = ({ state, handlers }: Props) => {
+  const {
+    searchInput,
+    filter,
+    pagination,
+    loading,
+    summaryLoading,
+    products,
+    list,
+    total,
+    summary
+  } = state
+
+  const {
+    setSearchInput,
+    triggerSearch,
+    handleFilterChange,
+    resetFilters,
+    handlePageChange,
+    handlePageSizeChange,
+    handleExport,
+    navigateToCreate,
+    navigateToDetail,
+    navigateToEdit
+  } = handlers
+
+  return (
+    <div>
+      {/* 顶部操作区 */}
+      <header>
+        <div>
+          <Button
+            variant="secondary"
+            onClick={handleExport}
+          >
+            Export
+          </Button>
+          <Button
+            variant="default"
+            onClick={navigateToCreate}
+          >
+            Create Order
+          </Button>
+        </div>
+      </header>
+
+      {/* KPI 卡片区 */}
+      <section>
+        {summaryLoading ? (
+          <div>Loading Summary...</div>
+        ) : (
+          <div>
+            <Card>
+              <CardHeader><CardTitle>PLANNED</CardTitle></CardHeader>
+              <CardContent>
+                <p>Count: {summary.planned_count}</p>
+                <p>Vol: {summary.planned_volume}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>IN PROGRESS</CardTitle></CardHeader>
+              <CardContent>
+                <p>Count: {summary.inProgress_count}</p>
+                <p>Vol: {summary.inProgress_volume}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>COMPLETED</CardTitle></CardHeader>
+              <CardContent>
+                <p>Count: {summary.completed_count}</p>
+                <p>Vol: {summary.completed_volume}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>CANCELLED</CardTitle></CardHeader>
+              <CardContent>
+                <p>Count: {summary.cancelled_count}</p>
+                <p>Vol: {summary.cancelled_volume}</p>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </section>
+
+      {/* 工具栏和过滤器 */}
+      <section>
+        <div>
+          <Input
+            placeholder="Search by Production ID..."
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && triggerSearch()}
+          />
+
+          <Select
+            value={filter.productId}
+            onValueChange={(val) => handleFilterChange('productId', val === 'ALL' ? '' : val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Products" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Products</SelectItem>
+              {products.map(p => (
+                <SelectItem key={p.product_id} value={p.product_id}>
+                  {p.product_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={filter.status}
+            onValueChange={(val) => handleFilterChange('status', val === 'ALL' ? '' : val as ProductionStatus)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Status</SelectItem>
+              {Object.entries(STATUS_LABELS).map(([k, v]) => (
+                <SelectItem key={k} value={k}>{v}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Input
+            type="date"
+            placeholder="Start Date"
+            value={filter.startDate}
+            onChange={(e) => handleFilterChange('startDate', e.target.value)}
+          />
+          <Input
+            type="date"
+            placeholder="End Date"
+            value={filter.endDate}
+            onChange={(e) => handleFilterChange('endDate', e.target.value)}
+          />
+        </div>
+        
+        <div>
+          <Button variant="ghost" onClick={resetFilters}>Reset Filters</Button>
+        </div>
+      </section>
+
+      {/* 数据表格区 */}
+      <section>
+        {loading ? (
+          <div>Loading data...</div>
+        ) : list.length === 0 ? (
+          <div>No records found.</div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Production ID</TableHead>
+                <TableHead>Product Name</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Planned Qty</TableHead>
+                <TableHead>Produced Qty</TableHead>
+                <TableHead>Waste Qty</TableHead>
+                <TableHead>Production Date</TableHead>
+                <TableHead>Completion Date</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.map((row) => (
+                <TableRow key={row.productionOrder_id}>
+                  <TableCell>
+                    <a 
+                      href="#"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        navigateToDetail(row.productionOrder_id)
+                      }}
+                    >
+                      {row.productionOrder_code}
+                    </a>
+                  </TableCell>
+                  <TableCell>{row.product_name}</TableCell>
+                  <TableCell>
+                    <Badge>{STATUS_LABELS[row.productionOrder_status]}</Badge>
+                  </TableCell>
+                  <TableCell>{row.productionOrder_plannedQuantity}</TableCell>
+                  <TableCell>{row.productionOrder_producedQuantity}</TableCell>
+                  <TableCell>{row.productionOrder_wasteQuantity}</TableCell>
+                  <TableCell>{row.productionOrder_date.split('T')[0]}</TableCell>
+                  <TableCell>{row.productionOrder_completionDate ? row.productionOrder_completionDate.split('T')[0] : '-'}</TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm">...</Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem
+                          onClick={() => navigateToDetail(row.productionOrder_id)}
+                        >
+                          View Details
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => navigateToEdit(row.productionOrder_id)}
+                        >
+                          Edit
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
+
+      {/* 分页器区 */}
+      <footer>
+        <div>
+          <span>Showing {(pagination.page - 1) * pagination.pageSize + 1}-{Math.min(pagination.page * pagination.pageSize, total)} of {total} records</span>
+        </div>
+        <div>
+          <Select
+            value={String(pagination.pageSize)}
+            onValueChange={(val) => handlePageSizeChange(Number(val))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Page Size" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="10">10 / page</SelectItem>
+              <SelectItem value="20">20 / page</SelectItem>
+              <SelectItem value="50">50 / page</SelectItem>
+            </SelectContent>
+          </Select>
+          
+          <Button
+            disabled={pagination.page <= 1}
+            onClick={() => handlePageChange(pagination.page - 1)}
+          >
+            Previous
+          </Button>
+          <span>Page {pagination.page} of {Math.max(1, Math.ceil(total / pagination.pageSize))}</span>
+          <Button
+            disabled={pagination.page >= Math.ceil(total / pagination.pageSize)}
+            onClick={() => handlePageChange(pagination.page + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      </footer>
+    </div>
+  )
+}

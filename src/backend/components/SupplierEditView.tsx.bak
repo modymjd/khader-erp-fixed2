@@ -1,0 +1,197 @@
+'use client'
+
+import React from 'react';
+import type { SupplierStatus } from '@/backend/actions/SupplierEdit';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { SupplierEditState, SupplierEditHandlers } from '@/backend/hooks/useSupplierEdit';
+
+interface Props {
+  state: SupplierEditState;
+  handlers: SupplierEditHandlers;
+}
+
+export const SupplierEditView = ({ state, handlers }: Props) => {
+  const { 
+    isLoading, 
+    isSaving, 
+    detailData, 
+    formData, 
+    materialInput, 
+    STATUS_LABELS 
+  } = state;
+
+  const {
+    handleFieldChange,
+    handleAddMaterial,
+    handleMaterialInputKeyDown,
+    handleRemoveMaterial,
+    handleSave,
+    handleCancel,
+    setMaterialInput,
+  } = handlers;
+
+  // ===== Render Loading =====
+  if (isLoading) {
+    return (
+      <article>
+        <section>
+          <Skeleton />
+          <Skeleton />
+          <Skeleton />
+        </section>
+      </article>
+    );
+  }
+
+  if (!formData || !detailData) {
+    return null;
+  }
+
+  return (
+    <article>
+      {/* Left Column: Editable Form Sections */}
+      <section>
+        <div>
+          <Label>Supplier Code</Label>
+          <Input value={detailData.supplier_code} disabled />
+        </div>
+
+        <div>
+          <Label>Supplier Name</Label>
+          <Input 
+            value={formData.supplier_name} 
+            onChange={(e) => handleFieldChange('supplier_name', e.target.value)} 
+          />
+        </div>
+
+        <div>
+          <Label>Operational Status</Label>
+          <RadioGroup 
+            value={formData.supplier_status} 
+            onValueChange={(val: SupplierStatus) => handleFieldChange('supplier_status', val)}
+          >
+            <div>
+              <RadioGroupItem value="ACTIVE" id="status-active" />
+              <Label htmlFor="status-active">{STATUS_LABELS.ACTIVE}</Label>
+            </div>
+            <div>
+              <RadioGroupItem value="INACTIVE" id="status-inactive" />
+              <Label htmlFor="status-inactive">{STATUS_LABELS.INACTIVE}</Label>
+            </div>
+          </RadioGroup>
+          {formData.supplier_status === 'INACTIVE' && (
+            <p>Warning: Setting supplier status to INACTIVE strictly blocks the creation of new purchase documents.</p>
+          )}
+        </div>
+
+        <div>
+          <Label>Phone Number</Label>
+          <Input 
+            type="tel"
+            value={formData.supplier_phone} 
+            onChange={(e) => handleFieldChange('supplier_phone', e.target.value)} 
+          />
+        </div>
+
+        <div>
+          <Label>Email Address</Label>
+          <Input 
+            type="email"
+            value={formData.supplier_email} 
+            onChange={(e) => handleFieldChange('supplier_email', e.target.value)} 
+          />
+        </div>
+
+        <div>
+          <Label>Physical Address</Label>
+          <Textarea 
+            value={formData.supplier_address} 
+            onChange={(e) => handleFieldChange('supplier_address', e.target.value)} 
+          />
+        </div>
+
+        <div>
+          <Label>Supplied Material Types</Label>
+          <div>
+            <Input 
+              value={materialInput}
+              onChange={(e) => setMaterialInput(e.target.value)}
+              onKeyDown={handleMaterialInputKeyDown}
+              placeholder="Type and press enter to add"
+            />
+            <Button variant="secondary" onClick={handleAddMaterial} type="button">Add</Button>
+          </div>
+          <div>
+            {formData.supplier_materialTypes.map((mat) => (
+              <Badge key={mat} variant="default">
+                {mat}
+                <button type="button" onClick={() => handleRemoveMaterial(mat)}>x</button>
+              </Badge>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <Label>Payment Terms</Label>
+          <Textarea 
+            value={formData.supplier_paymentTerms} 
+            onChange={(e) => handleFieldChange('supplier_paymentTerms', e.target.value)} 
+          />
+        </div>
+
+        <div>
+          <Label>Internal Notes</Label>
+          <Textarea 
+            value={formData.supplier_notes} 
+            onChange={(e) => handleFieldChange('supplier_notes', e.target.value)} 
+          />
+        </div>
+      </section>
+
+      {/* Right Column: Contextual & Analytical Data (Read-Only) */}
+      <aside>
+        <div>
+          <Label>Outstanding Balance</Label>
+          <p>{detailData.supplier_outstandingBalance}</p>
+        </div>
+
+        <div>
+          <Label>Delivery Reliability</Label>
+          <p>{detailData.supplier_performanceMetrics?.deliveryReliability ?? 0}%</p>
+        </div>
+
+        <div>
+          <Label>Average Lead Time</Label>
+          <p>{detailData.supplier_performanceMetrics?.averageLeadTimeDays ?? 0} Days</p>
+        </div>
+
+        <div>
+          <Label>Return Rate</Label>
+          <p>{detailData.supplier_performanceMetrics?.returnRate ?? 0}%</p>
+        </div>
+
+        <div>
+          <Label>Record Created</Label>
+          <p>{new Date(detailData.supplier_createdAt).toLocaleString()}</p>
+        </div>
+
+        <div>
+          <Label>Last Updated</Label>
+          <p>{new Date(detailData.supplier_updatedAt).toLocaleString()}</p>
+        </div>
+      </aside>
+
+      {/* Actions */}
+      <menu>
+        <Button variant="outline" onClick={handleCancel} disabled={isSaving}>Cancel</Button>
+        <Button onClick={handleSave} disabled={isSaving}>Save Changes</Button>
+      </menu>
+    </article>
+  );
+};

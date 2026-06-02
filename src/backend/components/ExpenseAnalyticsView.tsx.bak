@@ -1,0 +1,234 @@
+'use client'
+
+import React from 'react';
+import type { 
+  ExpenseCategory, 
+  ExpenseSourceType, 
+  Granularity 
+} from '@/backend/actions/ExpenseAnalytics';
+import type { ExpenseAnalyticsState, ExpenseAnalyticsHandlers } from '@/backend/hooks/useExpenseAnalytics';
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+// ===== 枚举映射 =====
+const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  RAW_MATERIAL: 'Raw Material',
+  PAYROLL: 'Payroll',
+  EXTERNAL: 'External / Manual'
+};
+
+const SOURCE_TYPE_LABELS: Record<ExpenseSourceType, string> = {
+  MANUAL: 'Manual Entry',
+  MATERIAL_PURCHASE: 'Material Purchase',
+  SALARY_PAYMENT: 'Salary Payment'
+};
+
+const GRANULARITY_LABELS: Record<Granularity, string> = {
+  DAILY: 'Daily',
+  WEEKLY: 'Weekly',
+  MONTHLY: 'Monthly'
+};
+
+interface Props {
+  state: ExpenseAnalyticsState;
+  handlers: ExpenseAnalyticsHandlers;
+}
+
+export const ExpenseAnalyticsView = ({ state, handlers }: Props) => {
+  const { loading, data, startDateInput, endDateInput, granularity, hasData } = state;
+  const { 
+    handleStartDateChange, 
+    handleEndDateChange, 
+    handleGranularityChange, 
+    applyCustomDateFilter, 
+    applyPreset, 
+    handleExport, 
+    goToExpenseList, 
+    goToProfitLoss, 
+    drillDownToCategory 
+  } = handlers;
+
+  if (loading && !data) {
+    return (
+      <div>
+        <p>Loading analytics data...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* Global Control Bar */}
+      <section>
+        <div>
+          <Button variant="outline" onClick={() => applyPreset('THIS_MONTH')}>This Month</Button>
+          <Button variant="outline" onClick={() => applyPreset('LAST_QUARTER')}>Last Quarter</Button>
+          <Button variant="outline" onClick={() => applyPreset('YTD')}>YTD</Button>
+        </div>
+        
+        <div>
+          <Input 
+            type="date" 
+            value={startDateInput} 
+            onChange={handleStartDateChange} 
+            placeholder="Start Date" 
+          />
+          <Input 
+            type="date" 
+            value={endDateInput} 
+            onChange={handleEndDateChange} 
+            placeholder="End Date" 
+          />
+          <Button onClick={applyCustomDateFilter}>Apply</Button>
+        </div>
+
+        <div>
+          <Button variant="secondary" onClick={handleExport}>Export</Button>
+          <Button variant="secondary" onClick={goToExpenseList}>View List</Button>
+          <Button variant="secondary" onClick={goToProfitLoss}>View P&L</Button>
+        </div>
+      </section>
+
+      {!hasData && !loading && (
+        <section>
+          <p>No expense data found for the selected period.</p>
+        </section>
+      )}
+
+      {data && hasData && (
+        <>
+          {/* KPI Grid */}
+          <section>
+            <div>
+              <h3>Total Expenses</h3>
+              <p>{data.kpis.total.totalAmount}</p>
+              <p>{data.kpis.total.popChangePercentage}% vs previous</p>
+            </div>
+            <div>
+              <h3>Raw Material</h3>
+              <p>{data.kpis.rawMaterial.totalAmount}</p>
+              <p>{data.kpis.rawMaterial.percentageOfTotal}% of Total</p>
+              <p>{data.kpis.rawMaterial.popChangePercentage}% vs previous</p>
+            </div>
+            <div>
+              <h3>Payroll</h3>
+              <p>{data.kpis.payroll.totalAmount}</p>
+              <p>{data.kpis.payroll.percentageOfTotal}% of Total</p>
+              <p>{data.kpis.payroll.popChangePercentage}% vs previous</p>
+            </div>
+            <div>
+              <h3>External / Manual</h3>
+              <p>{data.kpis.external.totalAmount}</p>
+              <p>{data.kpis.external.percentageOfTotal}% of Total</p>
+              <p>{data.kpis.external.popChangePercentage}% vs previous</p>
+            </div>
+          </section>
+
+          {/* Data Visualization Grid */}
+          <section>
+            {/* Trend Chart Area (Represented as Data Table for Zero-CSS requirement) */}
+            <div>
+              <header>
+                <h3>Expense Trend</h3>
+                <Select value={granularity} onValueChange={handleGranularityChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Granularity" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="DAILY">{GRANULARITY_LABELS.DAILY}</SelectItem>
+                    <SelectItem value="WEEKLY">{GRANULARITY_LABELS.WEEKLY}</SelectItem>
+                    <SelectItem value="MONTHLY">{GRANULARITY_LABELS.MONTHLY}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </header>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Period</TableHead>
+                    <TableHead>Raw Material</TableHead>
+                    <TableHead>Payroll</TableHead>
+                    <TableHead>External</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.trendData.map((point) => (
+                    <TableRow key={point.period}>
+                      <TableCell>{point.period}</TableCell>
+                      <TableCell>{point.rawMaterial}</TableCell>
+                      <TableCell>{point.payroll}</TableCell>
+                      <TableCell>{point.external}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Category Chart Area (Represented as Progress List) */}
+            <div>
+              <header>
+                <h3>Category Distribution</h3>
+              </header>
+              <ul>
+                <li>
+                  <p>{CATEGORY_LABELS.RAW_MATERIAL}</p>
+                  <p>{data.kpis.rawMaterial.totalAmount} ({data.kpis.rawMaterial.percentageOfTotal}%)</p>
+                  <progress value={data.kpis.rawMaterial.percentageOfTotal} max={100} />
+                </li>
+                <li>
+                  <p>{CATEGORY_LABELS.PAYROLL}</p>
+                  <p>{data.kpis.payroll.totalAmount} ({data.kpis.payroll.percentageOfTotal}%)</p>
+                  <progress value={data.kpis.payroll.percentageOfTotal} max={100} />
+                </li>
+                <li>
+                  <p>{CATEGORY_LABELS.EXTERNAL}</p>
+                  <p>{data.kpis.external.totalAmount} ({data.kpis.external.percentageOfTotal}%)</p>
+                  <progress value={data.kpis.external.percentageOfTotal} max={100} />
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          {/* Detailed Data Section */}
+          <section>
+            <header>
+              <h3>Detailed Breakdown</h3>
+            </header>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Expense Category</TableHead>
+                  <TableHead>Source Type</TableHead>
+                  <TableHead>Transactions</TableHead>
+                  <TableHead>Total Amount</TableHead>
+                  <TableHead>% of Total</TableHead>
+                  <TableHead>Trend</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.categoryDistribution.map((item) => (
+                  <TableRow key={`${item.category}_${item.sourceType}`}>
+                    <TableCell>{CATEGORY_LABELS[item.category]}</TableCell>
+                    <TableCell>{SOURCE_TYPE_LABELS[item.sourceType]}</TableCell>
+                    <TableCell>{item.transactionCount}</TableCell>
+                    <TableCell>{item.totalAmount}</TableCell>
+                    <TableCell>{item.percentageOfTotal}%</TableCell>
+                    <TableCell>{item.popTrendDirection}</TableCell>
+                    <TableCell>
+                      <Button variant="outline" size="sm" onClick={() => drillDownToCategory(item.category)}>
+                        Explore
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </section>
+        </>
+      )}
+    </div>
+  );
+};

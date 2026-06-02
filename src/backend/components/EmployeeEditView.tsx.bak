@@ -1,0 +1,303 @@
+'use client'
+
+import React from 'react'
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import type { EmployeeEditState, EmployeeEditHandlers } from '@/backend/hooks/useEmployeeEdit'
+import type { EmployeeStatus } from '@/backend/actions/EmployeeEdit';
+
+interface Props {
+  state: EmployeeEditState
+  handlers: EmployeeEditHandlers
+}
+
+export const EmployeeEditView = ({ state, handlers }: Props) => {
+  const { 
+    loading, 
+    saving, 
+    initData, 
+    shifts, 
+    departments, 
+    positions, 
+    formData, 
+    selectedShift, 
+    statusLabels 
+  } = state;
+
+  if (loading) {
+    return (
+      <div>
+        <p>Loading employee data...</p>
+      </div>
+    );
+  }
+
+  if (!initData || !formData) {
+    return (
+      <div>
+        <p>Employee not found or data is empty.</p>
+        <Button onClick={handlers.handleBackToList}>Back to List</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <header>
+        <div>
+          <span>{initData.employee_fullName}</span>
+          <span> ({initData.employee_employeeCode})</span>
+        </div>
+        <div>
+          <Button variant="outline" disabled={saving} onClick={handlers.handleDiscard}>
+            Discard Changes
+          </Button>
+          <Button disabled={saving} onClick={handlers.handleSave}>
+            Save Config
+          </Button>
+        </div>
+      </header>
+
+      <main>
+        <div>
+          {/* Module A: Personal Identity Matrix */}
+          <section>
+            <h2>Personal Information</h2>
+            
+            <div>
+              {formData.employee_profileImageUrl ? (
+                <img src={formData.employee_profileImageUrl} alt="Profile preview" />
+              ) : (
+                <p>No Image</p>
+              )}
+              <Input type="file" accept="image/*" disabled={saving} onChange={handlers.handleImageUpload} />
+            </div>
+
+            <label>Full Name</label>
+            <Input 
+              value={formData.employee_fullName} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_fullName', e.target.value)} 
+            />
+
+            <label>National ID</label>
+            <Input 
+              value={formData.employee_nationalId} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_nationalId', e.target.value)} 
+            />
+
+            <label>Phone Number</label>
+            <Input 
+              value={formData.employee_phoneNumber || ''} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_phoneNumber', e.target.value)} 
+            />
+
+            <label>Physical Address</label>
+            <Textarea 
+              value={formData.employee_address || ''} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_address', e.target.value)} 
+            />
+          </section>
+
+          {/* Module B: Organizational Placement */}
+          <section>
+            <h2>Corporate Assignment</h2>
+            
+            <label>Employee Code</label>
+            <Input 
+              value={formData.employee_employeeCode} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_employeeCode', e.target.value)} 
+            />
+
+            <label>Department</label>
+            <Select 
+              value={formData.employee_department} 
+              disabled={saving}
+              onValueChange={v => handlers.handleFieldChange('employee_department', v)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select Department" />
+              </SelectTrigger>
+              <SelectContent>
+                {departments.map(d => (
+                  <SelectItem key={d} value={d}>{d}</SelectItem>
+                ))}
+                {!departments.includes(formData.employee_department) && formData.employee_department && (
+                  <SelectItem value={formData.employee_department}>{formData.employee_department}</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+
+            <label>Position</label>
+            <Select 
+              value={formData.employee_position} 
+              disabled={saving}
+              onValueChange={v => handlers.handleFieldChange('employee_position', v)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select Position" />
+              </SelectTrigger>
+              <SelectContent>
+                {positions.map(p => (
+                  <SelectItem key={p} value={p}>{p}</SelectItem>
+                ))}
+                {!positions.includes(formData.employee_position) && formData.employee_position && (
+                  <SelectItem value={formData.employee_position}>{formData.employee_position}</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+
+            <label>Hire Date</label>
+            <Input 
+              type="date" 
+              value={formData.employee_hireDate} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_hireDate', e.target.value)} 
+            />
+          </section>
+
+          {/* Module C: Compensation Parameters */}
+          <section>
+            <h2>Payroll Configuration</h2>
+            <div>
+              <p>Salary changes apply to future payroll and attendance calculations unless an effective date is specified.</p>
+            </div>
+            
+            <label>Base Salary</label>
+            <Input 
+              type="number" 
+              value={formData.employee_baseSalary} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_baseSalary', Number(e.target.value))} 
+            />
+
+            <label>Allowances</label>
+            <Input 
+              type="number" 
+              value={formData.employee_allowances} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_allowances', Number(e.target.value))} 
+            />
+
+            <label>Effective Date</label>
+            <Input 
+              type="date" 
+              value={formData.salary_effectiveDate || ''} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('salary_effectiveDate', e.target.value || null)} 
+            />
+          </section>
+
+          {/* Module D: Emergency Protocol */}
+          <section>
+            <h2>Emergency Contacts</h2>
+            <label>Emergency Contact Name</label>
+            <Input 
+              value={formData.employee_emergencyContactName || ''} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_emergencyContactName', e.target.value)} 
+            />
+
+            <label>Emergency Contact Phone</label>
+            <Input 
+              value={formData.employee_emergencyContactPhone || ''} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('employee_emergencyContactPhone', e.target.value)} 
+            />
+          </section>
+        </div>
+
+        <div>
+          {/* Module E: Employment Status Control */}
+          <section>
+            <h2>Operational Status</h2>
+            <Badge>{statusLabels[initData.employee_status]}</Badge>
+            
+            <label>New Status</label>
+            <Select 
+              value={formData.employee_status} 
+              disabled={saving}
+              onValueChange={v => handlers.handleFieldChange('employee_status', v as EmployeeStatus)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select Status" />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(statusLabels) as EmployeeStatus[]).map(key => (
+                  <SelectItem key={key} value={key}>{statusLabels[key]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </section>
+
+          {/* Module F: Shift & Attendance Assignment */}
+          <section>
+            <h2>Schedule Configuration</h2>
+            
+            <label>Assigned Shift</label>
+            <Select 
+              value={formData.employee_shiftId || "NONE"} 
+              disabled={saving}
+              onValueChange={v => handlers.handleFieldChange('employee_shiftId', v === "NONE" ? null : v)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select Shift" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="NONE">No Shift</SelectItem>
+                {shifts.map(s => (
+                  <SelectItem key={s.shift_id} value={s.shift_id}>
+                    {s.shift_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {selectedShift ? (
+              <div>
+                <p>Start Time: {selectedShift.shift_startTime}</p>
+                <p>End Time: {selectedShift.shift_endTime}</p>
+                <p>Working Hours: {selectedShift.shift_workingHours}</p>
+              </div>
+            ) : (
+              <p>No active shift selected.</p>
+            )}
+
+            <div>
+              <p>Shift changes apply to attendance calculations unless an effective date is specified.</p>
+            </div>
+
+            <label>Effective Date</label>
+            <Input 
+              type="date" 
+              value={formData.shift_effectiveDate || ''} 
+              disabled={saving}
+              onChange={e => handlers.handleFieldChange('shift_effectiveDate', e.target.value || null)} 
+            />
+          </section>
+
+          {/* Module G: System Credentials & Artifacts */}
+          <section>
+            <h2>System Associations</h2>
+            <p>Linked User Account: {initData.has_linked_user ? 'Present' : 'Not Linked'}</p>
+            <p>QR Code Provisioning: Active (Code: {initData.employee_qrCode})</p>
+          </section>
+
+          {/* Module H: Audit Metadata */}
+          <section>
+            <h2>Record History</h2>
+            <p>Created At: {new Date(initData.employee_createdAt).toLocaleString('en-US')}</p>
+            <p>Last Updated At: {new Date(initData.employee_updatedAt).toLocaleString('en-US')}</p>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}

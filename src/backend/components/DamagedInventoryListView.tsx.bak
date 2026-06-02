@@ -1,0 +1,293 @@
+'use client'
+
+import React from 'react';
+import type { InventoryItemType } from '@/backend/actions/DamagedInventoryList';
+import type { DamagedInventoryListState, DamagedInventoryListHandlers } from '@/backend/hooks/useDamagedInventoryList';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+interface Props {
+  state: DamagedInventoryListState;
+  handlers: DamagedInventoryListHandlers;
+}
+
+export const DamagedInventoryListView = ({ state, handlers }: Props) => {
+  const {
+    filterForm,
+    page,
+    pageSize,
+    loading,
+    data,
+    total,
+    kpis,
+    employeeOptions,
+    viewingRecord,
+    ITEM_TYPE_LABELS
+  } = state;
+
+  const {
+    handleFilterChange,
+    applyFilters,
+    clearFilters,
+    handleRecordDamage,
+    setViewingRecord,
+    setPage,
+    setPageSize
+  } = handlers;
+
+  return (
+    <div>
+      {/* Action Toolbar */}
+      <Card>
+        <CardContent>
+          <Button onClick={handleRecordDamage}>
+            Record Damage
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* KPIs Summary */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Impact Summary</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div>
+            <span>Total Cost Impact: </span>
+            <span>{kpis?.totalCostImpact?.toFixed(2) || '0.00'}</span>
+          </div>
+          <div>
+            <span>Total Quantity Lost: </span>
+            <span>{kpis?.totalQuantityLost?.toFixed(3) || '0.000'}</span>
+          </div>
+          <div>
+            <span>Incident Count: </span>
+            <span>{kpis?.incidentCount || 0}</span>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Filters */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Filters</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div>
+            <Input
+              placeholder="Search code or item name..."
+              value={filterForm.keyword}
+              onChange={(e) => handleFilterChange('keyword', e.target.value)}
+            />
+          </div>
+          <div>
+            <Select 
+              value={filterForm.itemType} 
+              onValueChange={(val) => handleFilterChange('itemType', val)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Item Type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Types</SelectItem>
+                <SelectItem value="RAW_MATERIAL">{ITEM_TYPE_LABELS.RAW_MATERIAL}</SelectItem>
+                <SelectItem value="FINAL_PRODUCT">{ITEM_TYPE_LABELS.FINAL_PRODUCT}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Select 
+              value={filterForm.responsibleEmployeeId} 
+              onValueChange={(val) => handleFilterChange('responsibleEmployeeId', val)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Responsible Employee" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Employees</SelectItem>
+                {employeeOptions.map(emp => (
+                  <SelectItem key={emp.id} value={emp.id}>
+                    {emp.employeeCode} - {emp.fullName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Input 
+              type="date"
+              placeholder="Start Date"
+              value={filterForm.startDate}
+              onChange={(e) => handleFilterChange('startDate', e.target.value)}
+            />
+          </div>
+          <div>
+            <Input 
+              type="date"
+              placeholder="End Date"
+              value={filterForm.endDate}
+              onChange={(e) => handleFilterChange('endDate', e.target.value)}
+            />
+          </div>
+          <div>
+            <Button onClick={applyFilters}>Apply Filters</Button>
+            <Button variant="secondary" onClick={clearFilters}>Clear Filters</Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Data Table */}
+      <Card>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Damage ID</TableHead>
+                <TableHead>Date</TableHead>
+                <TableHead>Item Details</TableHead>
+                <TableHead>Item Type</TableHead>
+                <TableHead>Qty Lost</TableHead>
+                <TableHead>Cost Impact</TableHead>
+                <TableHead>Responsible</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell>Loading data...</TableCell>
+                </TableRow>
+              ) : data.length === 0 ? (
+                <TableRow>
+                  <TableCell>No damage records found.</TableCell>
+                </TableRow>
+              ) : (
+                data.map((row) => (
+                  <TableRow key={row.id}>
+                    <TableCell>{row.damageCode}</TableCell>
+                    <TableCell>{new Date(row.damageDate).toLocaleDateString()}</TableCell>
+                    <TableCell>
+                      {row.itemCode} - {row.itemName}
+                    </TableCell>
+                    <TableCell>{ITEM_TYPE_LABELS[row.itemType as InventoryItemType] || row.itemType}</TableCell>
+                    <TableCell>{row.quantityLost?.toFixed(3)}</TableCell>
+                    <TableCell>{row.costImpact?.toFixed(2)}</TableCell>
+                    <TableCell>{row.responsibleEmployeeName || 'N/A'}</TableCell>
+                    <TableCell>{row.reason}</TableCell>
+                    <TableCell>
+                      <Button variant="outline" size="sm" onClick={() => setViewingRecord(row)}>
+                        View Details
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+
+          {/* Pagination */}
+          <div>
+            <Button 
+              disabled={page <= 1 || loading} 
+              onClick={() => setPage(p => Math.max(1, (typeof p === 'number' ? p : 1) - 1))}
+            >
+              Previous
+            </Button>
+            <span>
+              Page {page} (Total: {total})
+            </span>
+            <Button 
+              disabled={page * pageSize >= total || loading} 
+              onClick={() => setPage(p => (typeof p === 'number' ? p : 1) + 1)}
+            >
+              Next
+            </Button>
+            <Select
+              value={pageSize.toString()}
+              onValueChange={(val) => {
+                setPageSize(Number(val));
+                setPage(1);
+              }}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Rows per page" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="10">10 Rows</SelectItem>
+                <SelectItem value="20">20 Rows</SelectItem>
+                <SelectItem value="50">50 Rows</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Record Details Dialog */}
+      <Dialog open={!!viewingRecord} onOpenChange={(open) => !open && setViewingRecord(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Damage Record Details</DialogTitle>
+          </DialogHeader>
+          {viewingRecord && (
+            <div>
+              <div>
+                <strong>Code:</strong> {viewingRecord.damageCode}
+              </div>
+              <div>
+                <strong>Date:</strong> {new Date(viewingRecord.damageDate).toLocaleString()}
+              </div>
+              <div>
+                <strong>Item Type:</strong> {ITEM_TYPE_LABELS[viewingRecord.itemType as InventoryItemType]}
+              </div>
+              <div>
+                <strong>Item:</strong> {viewingRecord.itemCode} - {viewingRecord.itemName}
+              </div>
+              <div>
+                <strong>Quantity Lost:</strong> {viewingRecord.quantityLost.toFixed(3)}
+              </div>
+              <div>
+                <strong>Cost Impact:</strong> {viewingRecord.costImpact.toFixed(2)}
+              </div>
+              <div>
+                <strong>Responsible Employee:</strong> {viewingRecord.responsibleEmployeeName || 'None'}
+              </div>
+              <div>
+                <strong>Reason:</strong>
+                <p>{viewingRecord.reason}</p>
+              </div>
+              <Button onClick={() => setViewingRecord(null)}>Close</Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};

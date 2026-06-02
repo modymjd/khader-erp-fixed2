@@ -1,0 +1,190 @@
+'use client'
+
+import React from 'react'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Label } from '@/components/ui/label'
+import type { CustomerCreateState, CustomerCreateHandlers } from '@/backend/hooks/useCustomerCreate'
+import type { CustomerStatus } from '@/backend/actions/CustomerCreate'
+
+interface Props {
+  state: CustomerCreateState
+  handlers: CustomerCreateHandlers
+}
+
+export const CustomerCreateView = ({ state, handlers }: Props) => {
+  const { formFields, categories, isLoadingCategories, isSubmitting, STATUS_LABELS } = state
+  const { handleFieldChange, handleCancel, handleSubmit } = handlers
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <header>
+        <p>Customers &gt; Create New Customer</p>
+        <h2>Create New Customer</h2>
+        <div>
+          <Button type="button" variant="secondary" onClick={handleCancel} disabled={isSubmitting}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isSubmitting || isLoadingCategories}>
+            {isSubmitting ? 'Saving...' : 'Save Customer'}
+          </Button>
+        </div>
+      </header>
+
+      <div>
+        {/* Left Column */}
+        <section>
+          <article>
+            <h3>Basic Details</h3>
+            <div>
+              <div>
+                <Label htmlFor="customer-name">Customer Name *</Label>
+                <Input
+                  id="customer-name"
+                  value={formFields.name}
+                  onChange={(e) => handleFieldChange('name', e.target.value)}
+                  placeholder="Enter customer name"
+                  disabled={isSubmitting}
+                  required
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="customer-category">Customer Category</Label>
+                <Select
+                  value={formFields.category}
+                  onValueChange={(value) => handleFieldChange('category', value)}
+                  disabled={isLoadingCategories || isSubmitting}
+                >
+                  <SelectTrigger id="customer-category">
+                    <SelectValue placeholder={isLoadingCategories ? 'Loading...' : 'Select a category'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.length === 0 ? (
+                      <SelectItem value="_empty" disabled>
+                        No categories found
+                      </SelectItem>
+                    ) : (
+                      categories.map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {cat}
+                        </SelectItem>
+                      ))
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label htmlFor="customer-phone">Phone Number</Label>
+                <Input
+                  id="customer-phone"
+                  type="tel"
+                  value={formFields.phone}
+                  onChange={(e) => handleFieldChange('phone', e.target.value)}
+                  placeholder="Enter phone number"
+                  disabled={isSubmitting}
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="customer-email">Email Address</Label>
+                <Input
+                  id="customer-email"
+                  type="email"
+                  value={formFields.email}
+                  onChange={(e) => handleFieldChange('email', e.target.value)}
+                  placeholder="Enter email address"
+                  disabled={isSubmitting}
+                />
+              </div>
+            </div>
+          </article>
+
+          <article>
+            <h3>Address Information</h3>
+            <div>
+              <Label htmlFor="customer-address">Physical Address</Label>
+              <Textarea
+                id="customer-address"
+                value={formFields.address}
+                onChange={(e) => handleFieldChange('address', e.target.value)}
+                placeholder="Enter complete physical address"
+                disabled={isSubmitting}
+                rows={3}
+              />
+            </div>
+          </article>
+
+          <article>
+            <h3>Internal Notes</h3>
+            <div>
+              <Label htmlFor="customer-notes">Notes</Label>
+              <Textarea
+                id="customer-notes"
+                value={formFields.notes}
+                onChange={(e) => handleFieldChange('notes', e.target.value)}
+                placeholder="Enter any internal notes or sales references"
+                disabled={isSubmitting}
+                rows={4}
+              />
+            </div>
+          </article>
+        </section>
+
+        {/* Right Column */}
+        <aside>
+          <article>
+            <h3>System Status</h3>
+            <div>
+              <Label htmlFor="customer-status">Account Status</Label>
+              <Select
+                value={formFields.status}
+                onValueChange={(value: CustomerStatus) => handleFieldChange('status', value)}
+                disabled={isSubmitting}
+              >
+                <SelectTrigger id="customer-status">
+                  <SelectValue placeholder="Select status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ACTIVE">{STATUS_LABELS.ACTIVE}</SelectItem>
+                  <SelectItem value="INACTIVE">{STATUS_LABELS.INACTIVE}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <p>
+                Note: INACTIVE customers remain searchable in the system but cannot be assigned to new sales orders.
+              </p>
+            </div>
+          </article>
+
+          <article>
+            <h3>Opening Financial State</h3>
+            <div>
+              <p>
+                <strong>Credit Overview Note:</strong> Saving will create a customer master record with zero opening debt
+                unless an opening balance is explicitly entered below.
+              </p>
+            </div>
+            <div>
+              <Label htmlFor="customer-balance">Opening Balance</Label>
+              <Input
+                id="customer-balance"
+                type="number"
+                step="0.01"
+                min="0"
+                value={formFields.openingBalance}
+                onChange={(e) => handleFieldChange('openingBalance', e.target.value)}
+                placeholder="0.00"
+                disabled={isSubmitting}
+              />
+            </div>
+          </article>
+        </aside>
+      </div>
+    </form>
+  )
+}

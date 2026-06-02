@@ -1,0 +1,331 @@
+'use client'
+
+import React from 'react';
+import type { 
+  ClassificationType, 
+  GroupByPeriod, 
+  ExpenseCategory, 
+  RevenueSourceType, 
+  ExpenseSourceType, 
+} from '@/backend/actions/ProfitLossReport';
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { ProfitLossReportState, ProfitLossReportHandlers } from '@/backend/hooks/useProfitLossReport';
+
+// ===== 枚举映射 =====
+const CLASSIFICATION_LABELS: Record<ClassificationType, string> = {
+  REVENUE: 'Revenue',
+  EXPENSE: 'Expense',
+  PAYROLL: 'Payroll',
+};
+
+const GROUP_BY_LABELS: Record<GroupByPeriod, string> = {
+  DAY: 'Daily',
+  WEEK: 'Weekly',
+  MONTH: 'Monthly',
+};
+
+const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  RAW_MATERIAL: 'Raw Material',
+  PAYROLL: 'Payroll',
+  EXTERNAL: 'External',
+};
+
+const REVENUE_SOURCE_LABELS: Record<RevenueSourceType, string> = {
+  ORDER_PAYMENT: 'Order Payment',
+  MANUAL_REVENUE: 'Manual Revenue',
+};
+
+const EXPENSE_SOURCE_LABELS: Record<ExpenseSourceType, string> = {
+  MANUAL: 'Manual',
+  MATERIAL_PURCHASE: 'Material Purchase',
+  SALARY_PAYMENT: 'Salary Payment',
+};
+
+interface Props {
+  state: ProfitLossReportState;
+  handlers: ProfitLossReportHandlers;
+}
+
+export const ProfitLossReportView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      {/* Global Header Area */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Report Period</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div>
+            <Input 
+              type="date" 
+              value={state.dateInputStart} 
+              onChange={(e) => handlers.setDateInputStart(e.target.value)} 
+            />
+            <Input 
+              type="date" 
+              value={state.dateInputEnd} 
+              onChange={(e) => handlers.setDateInputEnd(e.target.value)} 
+            />
+            <Button onClick={handlers.handleApplyDateRange}>
+              Generate Report
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Executive Summary Metrics */}
+      <div>
+        <Card>
+          <CardHeader><CardTitle>Total Revenue</CardTitle></CardHeader>
+          <CardContent>
+            {state.isSummaryLoading ? <Skeleton /> : <div>{state.summary?.totalRevenue?.toFixed(2) ?? '0.00'}</div>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Total Expenses</CardTitle></CardHeader>
+          <CardContent>
+            {state.isSummaryLoading ? <Skeleton /> : <div>{state.summary?.totalExpense?.toFixed(2) ?? '0.00'}</div>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Total Payroll</CardTitle></CardHeader>
+          <CardContent>
+            {state.isSummaryLoading ? <Skeleton /> : <div>{state.summary?.totalPayroll?.toFixed(2) ?? '0.00'}</div>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Net Profit</CardTitle></CardHeader>
+          <CardContent>
+            {state.isSummaryLoading ? <Skeleton /> : <div>{state.summary?.netProfit?.toFixed(2) ?? '0.00'}</div>}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Visual Analytics Area (Rendered as Data Table for structural safety) */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Trend Analytics</CardTitle>
+          <div>
+            <Select 
+              value={state.groupBy} 
+              onValueChange={(val) => handlers.setGroupBy(val as GroupByPeriod)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Group By" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="DAY">{GROUP_BY_LABELS.DAY}</SelectItem>
+                <SelectItem value="WEEK">{GROUP_BY_LABELS.WEEK}</SelectItem>
+                <SelectItem value="MONTH">{GROUP_BY_LABELS.MONTH}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Period</TableHead>
+                <TableHead>Revenue</TableHead>
+                <TableHead>Expense</TableHead>
+                <TableHead>Payroll</TableHead>
+                <TableHead>Net Profit</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {state.isChartLoading ? (
+                <TableRow>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                </TableRow>
+              ) : state.chartData.length === 0 ? (
+                <TableRow>
+                  <TableCell>No data available</TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                </TableRow>
+              ) : (
+                state.chartData.map((point) => (
+                  <TableRow key={point.period}>
+                    <TableCell>{point.period}</TableCell>
+                    <TableCell>{point.revenue.toFixed(2)}</TableCell>
+                    <TableCell>{point.expense.toFixed(2)}</TableCell>
+                    <TableCell>{point.payroll.toFixed(2)}</TableCell>
+                    <TableCell>{point.netProfit.toFixed(2)}</TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {/* Financial Breakdown Matrix */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Detailed Breakdown</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {/* Matrix Toolbar */}
+          <div>
+            <Input 
+              placeholder="Search reference or description..." 
+              value={state.tempKeyword}
+              onChange={(e) => handlers.handleKeywordChange(e.target.value)}
+              onCompositionStart={handlers.handleCompositionStart}
+              onCompositionEnd={handlers.handleCompositionEnd}
+            />
+            
+            <Select 
+              value={state.filterClassification} 
+              onValueChange={(val) => handlers.setFilterClassification(val as ClassificationType | 'ALL')}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Classifications" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Classifications</SelectItem>
+                <SelectItem value="REVENUE">{CLASSIFICATION_LABELS.REVENUE}</SelectItem>
+                <SelectItem value="EXPENSE">{CLASSIFICATION_LABELS.EXPENSE}</SelectItem>
+                <SelectItem value="PAYROLL">{CLASSIFICATION_LABELS.PAYROLL}</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select 
+              value={state.filterCategory} 
+              onValueChange={(val) => handlers.setFilterCategory(val as ExpenseCategory | 'ALL')}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Categories" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Categories</SelectItem>
+                <SelectItem value="RAW_MATERIAL">{EXPENSE_CATEGORY_LABELS.RAW_MATERIAL}</SelectItem>
+                <SelectItem value="PAYROLL">{EXPENSE_CATEGORY_LABELS.PAYROLL}</SelectItem>
+                <SelectItem value="EXTERNAL">{EXPENSE_CATEGORY_LABELS.EXTERNAL}</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select 
+              value={state.filterSourceType} 
+              onValueChange={(val) => handlers.setFilterSourceType(val)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="All Sources" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Sources</SelectItem>
+                {Object.entries(REVENUE_SOURCE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+                {Object.entries(EXPENSE_SOURCE_LABELS).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Data Table */}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Classification</TableHead>
+                <TableHead>Category</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>Reference</TableHead>
+                <TableHead>Description</TableHead>
+                <TableHead>Inflow</TableHead>
+                <TableHead>Outflow</TableHead>
+                <TableHead>Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {state.isTransactionsLoading ? (
+                <TableRow>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                  <TableCell><Skeleton /></TableCell>
+                </TableRow>
+              ) : state.transactionsData?.list.length === 0 ? (
+                <TableRow>
+                  <TableCell>No transactions found</TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                  <TableCell></TableCell>
+                </TableRow>
+              ) : (
+                state.transactionsData?.list.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>{new Date(item.date).toLocaleDateString()}</TableCell>
+                    <TableCell>{CLASSIFICATION_LABELS[item.classification]}</TableCell>
+                    <TableCell>{item.category ? EXPENSE_CATEGORY_LABELS[item.category] : '-'}</TableCell>
+                    <TableCell>
+                      {item.classification === 'REVENUE' 
+                        ? REVENUE_SOURCE_LABELS[item.sourceType as RevenueSourceType] 
+                        : EXPENSE_SOURCE_LABELS[item.sourceType as ExpenseSourceType]}
+                    </TableCell>
+                    <TableCell>{item.referenceCode}</TableCell>
+                    <TableCell>{item.description}</TableCell>
+                    <TableCell>{item.inflow > 0 ? item.inflow.toFixed(2) : '-'}</TableCell>
+                    <TableCell>{item.outflow > 0 ? item.outflow.toFixed(2) : '-'}</TableCell>
+                    <TableCell>
+                      <Button variant="outline" size="sm" onClick={() => handlers.navigateToRelatedPage(item)}>
+                        View Details
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+
+          {/* Table Footer / Summary */}
+          {!state.isTransactionsLoading && state.transactionsData && (
+            <div>
+              <div>Total Inflow: {state.transactionsData.summary.totalInflow.toFixed(2)}</div>
+              <div>Total Outflow: {state.transactionsData.summary.totalOutflow.toFixed(2)}</div>
+              <div>Calculated Net: {state.transactionsData.summary.netProfit.toFixed(2)}</div>
+            </div>
+          )}
+
+          {/* Pagination */}
+          <div>
+            <Button 
+              variant="outline" 
+              disabled={state.page <= 1 || state.isTransactionsLoading} 
+              onClick={handlers.handlePrevPage}
+            >
+              Previous
+            </Button>
+            <span> Page {state.page} </span>
+            <Button 
+              variant="outline" 
+              disabled={!state.transactionsData || (state.page * state.pageSize) >= state.transactionsData.total || state.isTransactionsLoading} 
+              onClick={handlers.handleNextPage}
+            >
+              Next
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

@@ -1,0 +1,201 @@
+'use client'
+
+import React from 'react'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import type { FinalProductStatus } from '@/backend/actions/FinalProductCreate'
+import type { 
+  FinalProductCreateState, 
+  FinalProductCreateHandlers 
+} from '@/backend/hooks/useFinalProductCreate'
+
+interface Props {
+  state: FinalProductCreateState
+  handlers: FinalProductCreateHandlers
+}
+
+export const FinalProductCreateView = ({ state, handlers }: Props) => {
+  const { form, categories, isCategoriesLoading, isSubmitting, previewData, statusLabels } = state
+  const { onFormChange, onDiscard, onSubmit } = handlers
+
+  return (
+    <section>
+      {/* Top Command Axis */}
+      <header>
+        <div>
+          <Button
+            variant="outline"
+            onClick={onDiscard}
+            disabled={isSubmitting}
+          >
+            Cancel / Discard
+          </Button>
+          <Button
+            onClick={onSubmit}
+            disabled={isSubmitting || isCategoriesLoading}
+          >
+            {isSubmitting ? 'Committing...' : 'Commit & Initialize'}
+          </Button>
+        </div>
+      </header>
+
+      {/* Main Matrix Container */}
+      <article>
+        
+        {/* Left Split: Core Input Matrix */}
+        <div>
+          {/* Panel A: Product Identification */}
+          <fieldset>
+            <legend>Product Identification</legend>
+            <div>
+              <Label>Product Code</Label>
+              <Input
+                value={form.code}
+                onChange={e => onFormChange('code', e.target.value)}
+                placeholder="Auto-generated if blank"
+                disabled={isSubmitting}
+              />
+            </div>
+            
+            <div>
+              <Label>Product Name</Label>
+              <Input
+                value={form.name}
+                onChange={e => onFormChange('name', e.target.value)}
+                placeholder="Enter product name"
+                disabled={isSubmitting}
+              />
+            </div>
+
+            <div>
+              <Label>Category</Label>
+              <div style={{ position: 'relative' }}>
+                <Input
+                  value={form.category}
+                  onChange={e => onFormChange('category', e.target.value)}
+                  placeholder="Type or select"
+                  disabled={isSubmitting || isCategoriesLoading}
+                  list="category-suggestions"
+                />
+                <datalist id="category-suggestions">
+                  {categories.map(cat => (
+                    <option key={cat} value={cat} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+
+            <div>
+              <Label>Commercial Status</Label>
+              <Select
+                value={form.status}
+                onValueChange={(val) => onFormChange('status', val as FinalProductStatus)}
+                disabled={isSubmitting}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(statusLabels).map(([key, label]) => (
+                    <SelectItem key={key} value={key}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </fieldset>
+
+          <Separator />
+
+          {/* Panel B: Inventory & Financial Metrics */}
+          <fieldset>
+            <legend>Inventory & Financial Metrics</legend>
+            <div>
+              <Label>Unit Price</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={form.unitPrice}
+                onChange={e => onFormChange('unitPrice', e.target.value)}
+                disabled={isSubmitting}
+              />
+            </div>
+
+            <div>
+              <Label>Opening Quantity</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.001"
+                value={form.openingQuantity}
+                onChange={e => onFormChange('openingQuantity', e.target.value)}
+                disabled={isSubmitting}
+              />
+            </div>
+
+            <div>
+              <Label>Low-Stock Threshold</Label>
+              <Input
+                type="number"
+                min="0"
+                step="0.001"
+                value={form.lowStockThreshold}
+                onChange={e => onFormChange('lowStockThreshold', e.target.value)}
+                disabled={isSubmitting}
+              />
+            </div>
+          </fieldset>
+        </div>
+
+        {/* Right Split: Valuation & System Impact Preview */}
+        <aside>
+          {/* Panel C: Live Valuation Monitor */}
+          <div>
+            <h3>Financial Preview</h3>
+            <div>
+              <span>Base Price</span>
+              <span>{previewData.price.toFixed(2)}</span>
+            </div>
+            <div>
+              <span>Opening Quantity</span>
+              <span>{previewData.quantity.toFixed(3)}</span>
+            </div>
+            <Separator />
+            <div>
+              <strong>Total Opening Valuation</strong>
+              <strong>{previewData.total.toFixed(2)}</strong>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Panel D: System Operation Log Preview */}
+          <div>
+            <h3>Pending System Actions</h3>
+            <ul>
+              <li>Create new Master Record in Final Products.</li>
+              {previewData.quantity > 0 && (
+                <li>Generate <code>OPENING_BALANCE</code> movement log for {previewData.quantity.toFixed(3)} units.</li>
+              )}
+              <li>
+                Flag for <code>LOW_STOCK</code> notification monitoring at threshold {previewData.threshold.toFixed(3)}.
+              </li>
+            </ul>
+          </div>
+        </aside>
+
+      </article>
+    </section>
+  )
+}

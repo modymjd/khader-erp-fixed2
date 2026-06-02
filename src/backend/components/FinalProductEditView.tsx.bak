@@ -1,0 +1,182 @@
+'use client'
+
+import React from 'react';
+import type { FinalProductStatus } from '@/backend/actions/FinalProductEdit';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import type { FinalProductEditState, FinalProductEditHandlers } from '@/backend/hooks/useFinalProductEdit';
+
+interface Props {
+  state: FinalProductEditState;
+  handlers: FinalProductEditHandlers;
+}
+
+export const FinalProductEditView = ({ state, handlers }: Props) => {
+  const { isLoading, isSaving, formData, readOnlyData, formattedUpdatedAt, statusLabels } = state;
+  const { handleFieldChange, handleSave, handleCancel, handleViewHistory } = handlers;
+
+  if (isLoading) {
+    return <div>Loading product data...</div>;
+  }
+
+  if (!formData || !readOnlyData) {
+    return <div>No product data found.</div>;
+  }
+
+  return (
+    <main>
+      <form onSubmit={handleSave}>
+        <div>
+          {/* Left Column: Master Data & Configurations */}
+          <div>
+            <Card>
+              <CardHeader>
+                <CardTitle>General Information</CardTitle>
+                <CardDescription>Basic product details and identification.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div>
+                  <Label htmlFor="productCode">Product Code</Label>
+                  <Input 
+                    id="productCode" 
+                    value={formData.finalproduct_productCode}
+                    onChange={(e) => handleFieldChange('finalproduct_productCode', e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="productName">Product Name</Label>
+                  <Input 
+                    id="productName" 
+                    value={formData.finalproduct_name}
+                    onChange={(e) => handleFieldChange('finalproduct_name', e.target.value)}
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="category">Category</Label>
+                  <Input 
+                    id="category" 
+                    value={formData.finalproduct_category}
+                    onChange={(e) => handleFieldChange('finalproduct_category', e.target.value)}
+                    placeholder="e.g. Beverages"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Pricing & Valuation</CardTitle>
+                <CardDescription>Financial metrics for the final product.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div>
+                  <Label htmlFor="unitPrice">Unit Price</Label>
+                  <Input 
+                    id="unitPrice" 
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={formData.finalproduct_unitPrice}
+                    onChange={(e) => handleFieldChange('finalproduct_unitPrice', Number(e.target.value))}
+                    required
+                  />
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Inventory Control</CardTitle>
+                <CardDescription>Threshold updates immediately trigger low-stock re-evaluation.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div>
+                  <Label htmlFor="lowStockThreshold">Low Stock Threshold</Label>
+                  <Input 
+                    id="lowStockThreshold" 
+                    type="number"
+                    step="0.001"
+                    min="0"
+                    value={formData.finalproduct_lowStockThreshold}
+                    onChange={(e) => handleFieldChange('finalproduct_lowStockThreshold', Number(e.target.value))}
+                    required
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Right Column: Status Control & Contextual Data */}
+          <div>
+            <Card>
+              <CardHeader>
+                <CardTitle>Commercial Control</CardTitle>
+                <CardDescription>Lifecycle status impacts sales orders availability.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Label>Status</Label>
+                <RadioGroup 
+                  value={formData.finalproduct_status} 
+                  onValueChange={(val) => handleFieldChange('finalproduct_status', val as FinalProductStatus)}
+                >
+                  <div>
+                    <RadioGroupItem value="ACTIVE" id="status-active" />
+                    <Label htmlFor="status-active">{statusLabels.ACTIVE}</Label>
+                  </div>
+                  <div>
+                    <RadioGroupItem value="INACTIVE" id="status-inactive" />
+                    <Label htmlFor="status-inactive">{statusLabels.INACTIVE}</Label>
+                  </div>
+                  <div>
+                    <RadioGroupItem value="DISCONTINUED" id="status-discontinued" />
+                    <Label htmlFor="status-discontinued">{statusLabels.DISCONTINUED}</Label>
+                  </div>
+                </RadioGroup>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>System Controlled Inventory</CardTitle>
+                <CardDescription>Quantities are strictly controlled by transactions, not editable here.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div>
+                  <Label>Current Quantity</Label>
+                  <div>{readOnlyData.finalproduct_quantity}</div>
+                </div>
+                <div>
+                  <Label>Total Inventory Value</Label>
+                  <div>{readOnlyData.finalproduct_totalValue.toFixed(2)}</div>
+                </div>
+                <div>
+                  <Label>Last Updated</Label>
+                  <div>{formattedUpdatedAt}</div>
+                </div>
+                <div>
+                  <Button type="button" variant="outline" onClick={handleViewHistory}>
+                    View History
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        <div>
+          <Button type="button" variant="secondary" onClick={handleCancel} disabled={isSaving}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isSaving}>
+            {isSaving ? 'Saving...' : 'Save Product'}
+          </Button>
+        </div>
+      </form>
+    </main>
+  );
+};

@@ -1,0 +1,312 @@
+'use client'
+
+import React from 'react'
+import type {
+  ReturnType,
+  ReturnStatus,
+  InventoryItemType
+} from '@/backend/actions/ReturnDetail'
+import type { ReturnDetailState, ReturnDetailHandlers } from '@/backend/hooks/useReturnDetail'
+
+// UI Components
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell } from '@/components/ui/table'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+
+// ===== Enum Mappings =====
+const RETURN_TYPE_LABELS: Record<ReturnType, string> = {
+  CUSTOMER_RETURN: 'Customer Return',
+  SUPPLIER_RETURN: 'Supplier Return',
+  INTERNAL_RETURN: 'Internal Return',
+}
+
+const RETURN_STATUS_LABELS: Record<ReturnStatus, string> = {
+  DRAFT: 'Draft',
+  PROCESSED: 'Processed',
+  CANCELLED: 'Cancelled',
+}
+
+const INVENTORY_ITEM_TYPE_LABELS: Record<InventoryItemType, string> = {
+  RAW_MATERIAL: 'Raw Material',
+  FINAL_PRODUCT: 'Final Product',
+}
+
+interface Props {
+  state: ReturnDetailState
+  handlers: ReturnDetailHandlers
+}
+
+export const ReturnDetailView = ({ state, handlers }: Props) => {
+  const {
+    isLoading,
+    data,
+    isProcessDialogOpen,
+    isProcessing,
+    isCancelDialogOpen,
+    isCancelling,
+    totalQuantity,
+    isDraft
+  } = state
+
+  const {
+    handleProcess,
+    handleCancel,
+    handleSourceNavigation,
+    handleMovementLogNavigation,
+    setIsProcessDialogOpen,
+    setIsCancelDialogOpen,
+    navigateToBack,
+    handlePrint
+  } = handlers
+
+  if (isLoading) {
+    return (
+      <main>
+        <p>Loading return details...</p>
+      </main>
+    )
+  }
+
+  if (!data) {
+    return (
+      <main>
+        <p>No data found.</p>
+        <Button onClick={navigateToBack}>Go Back to List</Button>
+      </main>
+    )
+  }
+
+  return (
+    <main>
+      {/* 1. Header Section */}
+      <header>
+        <div>
+          <h2>Return Document: {data.return_code}</h2>
+          <Badge variant={data.status === 'PROCESSED' ? 'default' : data.status === 'CANCELLED' ? 'destructive' : 'secondary'}>
+            {RETURN_STATUS_LABELS[data.status]}
+          </Badge>
+        </div>
+        
+        <div>
+          <Button 
+            disabled={!isDraft || isProcessing} 
+            onClick={() => setIsProcessDialogOpen(true)}
+          >
+            Process Return
+          </Button>
+          <Button 
+            variant="destructive" 
+            disabled={!isDraft || isCancelling} 
+            onClick={() => setIsCancelDialogOpen(true)}
+          >
+            Cancel Draft
+          </Button>
+          <Button variant="outline" onClick={handlePrint}>
+            Print Document
+          </Button>
+        </div>
+      </header>
+
+      {/* 2. Core Summary Grid */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>General Information</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl>
+              <dt>Return Type</dt>
+              <dd>{RETURN_TYPE_LABELS[data.type]}</dd>
+
+              <dt>Return Date</dt>
+              <dd>{new Date(data.return_date).toLocaleDateString()}</dd>
+
+              <dt>Associated Party</dt>
+              <dd>
+                {data.type === 'CUSTOMER_RETURN' && data.customer_name ? data.customer_name : ''}
+                {data.type === 'SUPPLIER_RETURN' && data.supplier_name ? data.supplier_name : ''}
+                {data.type === 'INTERNAL_RETURN' && 'Internal (Factory)'}
+              </dd>
+
+              <dt>Source Reference</dt>
+              <dd>
+                {(data.order_code || data.purchase_code) ? (
+                  <Button variant="link" onClick={handleSourceNavigation}>
+                    {data.order_code || data.purchase_code}
+                  </Button>
+                ) : (
+                  'N/A'
+                )}
+              </dd>
+            </dl>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Financial & Administrative</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl>
+              <dt>Total Financial Impact</dt>
+              <dd>{data.financial_impact.toFixed(2)}</dd>
+
+              <dt>Primary Reason</dt>
+              <dd>{data.reason}</dd>
+
+              <dt>Created By</dt>
+              <dd>{data.created_by_name || 'System'}</dd>
+
+              <dt>Creation Time</dt>
+              <dd>{new Date(data.created_at).toLocaleString()}</dd>
+            </dl>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 3. Itemized Return Matrix */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Returned Items Breakdown</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Item Code</TableHead>
+                  <TableHead>Item Name</TableHead>
+                  <TableHead>Item Type</TableHead>
+                  <TableHead>Source Line Ref</TableHead>
+                  <TableHead>Return Qty</TableHead>
+                  <TableHead>Unit Price</TableHead>
+                  <TableHead>Line Impact</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.items.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7}>No items found in this return document.</TableCell>
+                  </TableRow>
+                ) : (
+                  data.items.map((item) => (
+                    <TableRow key={item.id}>
+                      <TableCell>{item.item_code || 'N/A'}</TableCell>
+                      <TableCell>{item.item_name || 'N/A'}</TableCell>
+                      <TableCell>{INVENTORY_ITEM_TYPE_LABELS[item.item_type]}</TableCell>
+                      <TableCell>{item.source_line_id || 'N/A'}</TableCell>
+                      <TableCell>{item.quantity.toFixed(3)}</TableCell>
+                      <TableCell>{item.unit_price.toFixed(2)}</TableCell>
+                      <TableCell>{item.line_impact.toFixed(2)}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+              <TableFooter>
+                <TableRow>
+                  <TableCell colSpan={4}>Totals</TableCell>
+                  <TableCell>{totalQuantity.toFixed(3)}</TableCell>
+                  <TableCell></TableCell>
+                  <TableCell>{data.financial_impact.toFixed(2)}</TableCell>
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 4. Impact Analysis & Documentation Section */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>System Impact</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div>
+              <h3>Inventory Effect</h3>
+              <p>
+                {data.type === 'CUSTOMER_RETURN' && 'Stock increases for Final Products.'}
+                {data.type === 'SUPPLIER_RETURN' && 'Stock decreases for Raw Materials.'}
+                {data.type === 'INTERNAL_RETURN' && 'Stock transfers to damaged inventory.'}
+              </p>
+              <Button variant="link" onClick={handleMovementLogNavigation}>
+                View Related Inventory Movements
+              </Button>
+            </div>
+            <div>
+              <h3>Accounting Effect</h3>
+              <p>
+                {data.type === 'CUSTOMER_RETURN' && 'Revenue / Outstanding Balance reduced.'}
+                {data.type === 'SUPPLIER_RETURN' && 'Expense / Payable Balance reduced.'}
+                {data.type === 'INTERNAL_RETURN' && 'Loss recognized as damaged inventory cost.'}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Notes & Justification</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div>
+              <h3>Detailed Reason</h3>
+              <p>{data.reason}</p>
+            </div>
+            <div>
+              <h3>Internal Remarks</h3>
+              <p>{data.notes || 'No internal notes provided.'}</p>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 5. System Audit Footer */}
+      <footer>
+        <p>Record UUID: {data.id}</p>
+        <p>Last Modified: {new Date(data.updated_at).toLocaleString()}</p>
+      </footer>
+
+      {/* ===== Dialogs ===== */}
+      <Dialog open={isProcessDialogOpen} onOpenChange={setIsProcessDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Processing Return</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to process this return? This action will permanently update inventory levels and related financial balances. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsProcessDialogOpen(false)} disabled={isProcessing}>
+              Keep as Draft
+            </Button>
+            <Button onClick={handleProcess} disabled={isProcessing}>
+              {isProcessing ? 'Processing...' : 'Confirm Process'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isCancelDialogOpen} onOpenChange={setIsCancelDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Cancellation</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to cancel this return document? It will not affect any inventory or financials, but this draft will be closed.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCancelDialogOpen(false)} disabled={isCancelling}>
+              Go Back
+            </Button>
+            <Button variant="destructive" onClick={handleCancel} disabled={isCancelling}>
+              {isCancelling ? 'Cancelling...' : 'Confirm Cancel'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </main>
+  )
+}

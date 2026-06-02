@@ -1,0 +1,189 @@
+'use client'
+
+import React from 'react'
+import type {
+  ExpenseCategory,
+  PaymentMethod
+} from '@/backend/actions/ExpenseCreate'
+import type { ExpenseCreateState, ExpenseCreateHandlers } from '@/backend/hooks/useExpenseCreate'
+
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+
+// ===== 枚举映射 =====
+const CATEGORY_LABELS: Record<ExpenseCategory, string> = {
+  RAW_MATERIAL: 'Raw Material',
+  PAYROLL: 'Payroll',
+  EXTERNAL: 'External'
+}
+
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: 'Cash',
+  BANK_TRANSFER: 'Bank Transfer',
+  CARD: 'Card',
+  CHEQUE: 'Cheque',
+  MOBILE_WALLET: 'Mobile Wallet',
+  OTHER: 'Other'
+}
+
+interface Props {
+  state: ExpenseCreateState
+  handlers: ExpenseCreateHandlers
+}
+
+export const ExpenseCreateView = ({ state, handlers }: Props) => {
+  const { form, subCategories, isSubmitting } = state
+  const { handleFormFieldChange, handleReset, handleSubmit } = handlers
+
+  return (
+    <main>
+      <article>
+        <form onSubmit={handleSubmit}>
+          <fieldset disabled={isSubmitting}>
+            <legend>Classification</legend>
+            <div>
+              <label>Category</label>
+              <Select
+                value={form.expense_category}
+                onValueChange={(val) => handleFormFieldChange('expense_category', val as ExpenseCategory)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(CATEGORY_LABELS) as ExpenseCategory[]).map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {CATEGORY_LABELS[cat]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label>Sub-Category</label>
+              <Input
+                list="sub-categories-list"
+                placeholder="Select or type new sub-category"
+                value={form.expense_subCategory || ''}
+                onChange={(e) => handleFormFieldChange('expense_subCategory', e.target.value)}
+              />
+              <datalist id="sub-categories-list">
+                {subCategories.map((sub, index) => (
+                  <option key={index} value={sub} />
+                ))}
+              </datalist>
+            </div>
+          </fieldset>
+
+          <fieldset disabled={isSubmitting}>
+            <legend>Financial Data</legend>
+            <div>
+              <label>Amount</label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="0.00"
+                value={form.expense_amount || ''}
+                onChange={(e) => handleFormFieldChange('expense_amount', parseFloat(e.target.value) || 0)}
+              />
+            </div>
+
+            <div>
+              <label>Payment Method</label>
+              <Select
+                value={form.expense_paymentMethod || ''}
+                onValueChange={(val) => handleFormFieldChange('expense_paymentMethod', val as PaymentMethod)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select payment method" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
+                    <SelectItem key={method} value={method}>
+                      {PAYMENT_METHOD_LABELS[method]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </fieldset>
+
+          <fieldset disabled={isSubmitting}>
+            <legend>Chronology & Documentation</legend>
+            <div>
+              <label>Expense Date</label>
+              <Input
+                type="date"
+                value={form.expense_expenseDate}
+                onChange={(e) => handleFormFieldChange('expense_expenseDate', e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label>Description</label>
+              <Textarea
+                placeholder="Public or vendor description"
+                value={form.expense_description}
+                onChange={(e) => handleFormFieldChange('expense_description', e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label>Internal Notes</label>
+              <Textarea
+                placeholder="Internal audit or operational notes"
+                value={form.expense_notes || ''}
+                onChange={(e) => handleFormFieldChange('expense_notes', e.target.value)}
+              />
+            </div>
+          </fieldset>
+
+          <menu>
+            <Button type="button" variant="outline" onClick={handleReset} disabled={isSubmitting}>
+              Reset Form
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              Commit Record
+            </Button>
+          </menu>
+        </form>
+      </article>
+
+      <aside>
+        <Card>
+          <CardHeader>
+            <CardTitle>Expense Classification Guide</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl>
+              <dt>EXTERNAL Rule</dt>
+              <dd>Use for manual operational costs like rent, electricity, transportation, and advertising.</dd>
+              
+              <dt>System-Generated Rule</dt>
+              <dd>RAW_MATERIAL and PAYROLL expenses are typically automated via Purchase and Salary modules. Manual entries here bypass standard workflow linkages.</dd>
+            </dl>
+          </CardContent>
+        </Card>
+
+        <Alert>
+          <AlertTitle>Workflow Impact Alert</AlertTitle>
+          <AlertDescription>
+            Saving a manual expense will instantly recalculate live profit metrics and update expense analytics across the platform. Ensure amounts and dates are accurate.
+          </AlertDescription>
+        </Alert>
+      </aside>
+    </main>
+  )
+}

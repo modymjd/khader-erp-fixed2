@@ -1,0 +1,326 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap");
+
+@import "tailwindcss";
+
+@theme {
+  /* Colors — hex only */
+  --color-background: #0a0d14; /* page root background; deep carbon void */
+  --color-foreground: #e2e8f0; /* primary text on background; crisp off-white */
+
+  --color-primary: #f59e0b; /* main CTA, active states, key highlights; Industrial Amber Gold */
+  --color-primary-foreground: #111827; /* text/icon on primary color; deep contrast */
+
+  --color-secondary: #0ea5e9; /* secondary actions, supporting UI; Electric Blue */
+  --color-secondary-foreground: #f8fafc; /* text/icon on secondary color */
+
+  --color-accent: #14b8a6; /* decorative highlights, hover glows, badges; Cyber Cyan */
+  --color-accent-foreground: #022c22; /* text/icon on accent color */
+
+  --color-muted: #1e293b; /* disabled states, placeholder backgrounds; slate tone */
+  --color-muted-foreground: #94a3b8; /* secondary/tertiary text, captions; metallic gray */
+
+  --color-destructive: #ef4444; /* errors, inventory shortage, delete actions; emergency red */
+  --color-destructive-foreground: #fef2f2; /* text on destructive */
+
+  --color-card: #111827; /* bento card surface; slightly elevated from background */
+  --color-card-foreground: #f1f5f9; /* text on card */
+
+  --color-popover: #1e293b; /* dropdown/tooltip surface; highest elevation */
+  --color-popover-foreground: #f1f5f9; /* text on popover */
+
+  --color-border: #334155; /* default bento metallic border */
+  --color-input: #0f172a; /* input field background; recessed void */
+  --color-ring: #f59e0b; /* focus ring; amber glow */
+
+  /* Typography */
+  --font-display: "IBM Plex Sans Arabic", sans-serif;
+  --font-header: "IBM Plex Sans Arabic", sans-serif;
+  --font-body: "Inter", sans-serif;
+
+  /* Radii (tokenized for reuse via utilities below) */
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-base: 12px;
+  --radius-lg: 24px;
+  --radius-full: 9999px;
+
+  /* Shadows & effects */
+  --shadow-card: 0 0 0 1px #334155, 0 20px 40px -20px rgba(0, 0, 0, 0.7);
+  --shadow-card-sm: 0 0 0 1px #334155, 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+  --shadow-card-lg: 0 0 0 1px #334155, 0 25px 50px -12px rgba(0, 0, 0, 0.8);
+  --shadow-glow: 0 0 24px -4px rgba(245, 158, 11, 0.25);
+
+  /* Transitions */
+  --transition-base: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-slow: 400ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-fast: 75ms ease-out;
+
+  /* Animations */
+  --animate-data-flow: data-flow 1.2s linear infinite;
+  --animate-scanline-pan: scanline-pan 2.4s linear infinite;
+}
+
+@layer base {
+  :root {
+    /* shadcn/ui semantic vars — direct hex values (no hsl(var(...)) pattern) */
+    --background: #0a0d14;
+    --foreground: #e2e8f0;
+
+    --card: #111827;
+    --card-foreground: #f1f5f9;
+
+    --popover: #1e293b;
+    --popover-foreground: #f1f5f9;
+
+    --primary: #f59e0b;
+    --primary-foreground: #111827;
+
+    --secondary: #0ea5e9;
+    --secondary-foreground: #f8fafc;
+
+    --muted: #1e293b;
+    --muted-foreground: #94a3b8;
+
+    --accent: #14b8a6;
+    --accent-foreground: #022c22;
+
+    --destructive: #ef4444;
+    --destructive-foreground: #fef2f2;
+
+    --border: #334155;
+    --input: #0f172a;
+    --ring: #f59e0b;
+
+    /* Non-tailwind values / patterns */
+    --pattern-grid: linear-gradient(to right, #334155 1px, transparent 1px),
+      linear-gradient(to bottom, #334155 1px, transparent 1px);
+    --pattern-grid-size: 40px 40px;
+
+    --pattern-scanlines: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      #e2e8f0 3px,
+      #e2e8f0 3px
+    );
+
+    --focus-outline-width: 2px;
+    --focus-outline-offset: 2px;
+  }
+
+  * {
+    border-color: theme(--color-border);
+  }
+
+  html {
+    color-scheme: dark;
+    text-rendering: geometricPrecision;
+    -webkit-text-size-adjust: 100%;
+    font-feature-settings: "rlig" 1, "calt" 1, "ss01" 1;
+  }
+
+  body {
+    background-color: theme(--color-background);
+    color: theme(--color-foreground);
+    font-family: theme(--font-body);
+    font-optical-sizing: auto;
+  }
+
+  /* Make RTL-first easy without forcing it globally; apps can set dir="rtl" at root */
+  :where([dir="rtl"]) body {
+    font-family: theme(--font-display);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, theme(--color-primary) 30%, transparent);
+    color: theme(--color-foreground);
+  }
+
+  a {
+    color: inherit;
+    text-underline-offset: 3px;
+  }
+
+  /* Focus (system-wide) */
+  :focus-visible {
+    outline: var(--focus-outline-width) solid theme(--color-ring);
+    outline-offset: var(--focus-outline-offset);
+    border-color: transparent; /* Prevent double-border rendering */
+  }
+
+  /* Scrollbar */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: theme(--color-border) theme(--color-background);
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    background: theme(--color-background);
+  }
+  *::-webkit-scrollbar-thumb {
+    background: theme(--color-border);
+    border-radius: 9999px;
+    border: 2px solid theme(--color-background);
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, theme(--color-border) 70%, theme(--color-primary));
+  }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@keyframes data-flow {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-20px);
+    opacity: 0;
+  }
+}
+
+@keyframes scanline-pan {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100%);
+  }
+}
+
+@layer utilities {
+  /* Radii utilities aligned with design tokens */
+  .rounded-none {
+    border-radius: theme(--radius-none);
+  }
+  .rounded-sm {
+    border-radius: theme(--radius-sm);
+  }
+  .rounded-base {
+    border-radius: theme(--radius-base);
+  }
+  .rounded-lg {
+    border-radius: theme(--radius-lg);
+  }
+  .rounded-full {
+    border-radius: theme(--radius-full);
+  }
+
+  /* Transitions aligned to motion personality */
+  .transition-base {
+    transition: all theme(--transition-base);
+  }
+  .transition-fast {
+    transition: all theme(--transition-fast);
+  }
+  .transition-slow {
+    transition: all theme(--transition-slow);
+  }
+
+  /* Pattern overlays (must obey opacity caps + z-index behavior) */
+  .bg-factory-grid {
+    background-image: var(--pattern-grid);
+    background-size: var(--pattern-grid-size);
+  }
+  .factory-grid-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: -10;
+    opacity: 0.06;
+    background-image: var(--pattern-grid);
+    background-size: var(--pattern-grid-size);
+  }
+
+  .bg-telemetry-scanlines {
+    background: var(--pattern-scanlines);
+  }
+  .telemetry-scanlines-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0.04;
+    background: var(--pattern-scanlines);
+  }
+
+  /* Noise / grain (opacity cap: 0.03) */
+  .grain-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    opacity: 0.03;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
+    background-size: 160px 160px;
+    mix-blend-mode: overlay;
+  }
+
+  /* Bento metal edge gradient (anti-generic enforcement #3) */
+  .bento-metal {
+    border: 1px solid theme(--color-border);
+    background-image: linear-gradient(to bottom, theme(--color-card), theme(--color-input));
+  }
+
+  /* Ambient illumination helper (anti-generic enforcement #1) */
+  .ambient-glow-primary {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 300px;
+    height: 300px;
+    transform: translate(-50%, -50%);
+    background: color-mix(in srgb, theme(--color-primary) 20%, transparent);
+    filter: blur(120px);
+    border-radius: 9999px;
+    z-index: -10;
+    pointer-events: none;
+  }
+
+  /* Hardware-style status dot (anti-generic enforcement #4) */
+  .status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: theme(--color-accent);
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    box-shadow: 0 0 8px theme(--color-accent);
+  }
+
+  /* Icon container housing (design system) */
+  .icon-housing {
+    width: 48px;
+    height: 48px;
+    border-radius: theme(--radius-base);
+    background: color-mix(in srgb, theme(--color-muted) 50%, transparent);
+    border: 1px solid theme(--color-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: theme(--color-primary);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  }
+
+  /* Optional helper to ensure metric rows flip naturally with RTL via flexbox */
+  .metric-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+}

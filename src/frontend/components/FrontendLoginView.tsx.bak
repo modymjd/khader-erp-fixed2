@@ -1,0 +1,142 @@
+'use client'
+import React from 'react';
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import type { FrontendLoginState, FrontendLoginHandlers } from '@/frontend/hooks/useFrontendLogin';
+
+interface Props {
+  state: FrontendLoginState;
+  handlers: FrontendLoginHandlers;
+}
+
+export const FrontendLoginView = ({ state, handlers }: Props) => {
+  const { 
+    formState, 
+    requires2FA, 
+    isSubmitting, 
+    language, 
+    displayStatusMessage 
+  } = state;
+
+  const {
+    handleFormFieldChange,
+    handleLanguageChange,
+    handleSubmit,
+    handleForgotPassword,
+    handleRegister
+  } = handlers;
+
+  return (
+    <main>
+      <section>
+        <div>
+          <div>Khader Factory Operations</div>
+          <div>Master Control & Telemetry System</div>
+          <div>Authorized Personnel Only</div>
+        </div>
+        
+        <div>
+          <div>System Status</div>
+          <div>Secure Connection Active</div>
+        </div>
+      </section>
+
+      <section>
+        <header>
+          <Select value={language} onValueChange={handleLanguageChange}>
+            <SelectTrigger>
+              <SelectValue placeholder="Language" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="en">EN</SelectItem>
+              <SelectItem value="ar">AR</SelectItem>
+            </SelectContent>
+          </Select>
+          <h2>Operator Login</h2>
+        </header>
+
+        {displayStatusMessage && (
+          <Alert variant="destructive">
+            <AlertTitle>System Notice</AlertTitle>
+            <AlertDescription>{displayStatusMessage}</AlertDescription>
+          </Alert>
+        )}
+
+        <form onSubmit={handleSubmit}>
+          {!requires2FA ? (
+            <fieldset disabled={isSubmitting}>
+              <div>
+                <Label htmlFor="accountInput">Account ID</Label>
+                <Input 
+                  id="accountInput"
+                  type="text" 
+                  value={formState.accountuser_account}
+                  onChange={(e) => handleFormFieldChange('accountuser_account', e.target.value)}
+                  placeholder="Enter your account identifier"
+                  required
+                />
+              </div>
+
+              <div>
+                <Label htmlFor="passwordInput">Security Key</Label>
+                <Input 
+                  id="passwordInput"
+                  type="password" 
+                  value={formState.accountuser_passwordText}
+                  onChange={(e) => handleFormFieldChange('accountuser_passwordText', e.target.value)}
+                  placeholder="Enter your password"
+                  required
+                />
+              </div>
+            </fieldset>
+          ) : (
+            <fieldset disabled={isSubmitting}>
+              <div>
+                <Label htmlFor="twoFactorInput">2FA Verification Code</Label>
+                <Input 
+                  id="twoFactorInput"
+                  type="text" 
+                  value={formState.accountuser_twoFactorCode}
+                  onChange={(e) => handleFormFieldChange('accountuser_twoFactorCode', e.target.value)}
+                  placeholder="6-digit code or recovery code"
+                  required
+                />
+              </div>
+            </fieldset>
+          )}
+
+          <nav>
+            <Button 
+              type="button" 
+              variant="link" 
+              onClick={handleForgotPassword}
+              disabled={isSubmitting}
+            >
+              Forgot Password?
+            </Button>
+            <Button 
+              type="button" 
+              variant="link" 
+              onClick={handleRegister}
+              disabled={isSubmitting}
+            >
+              New Employee Register
+            </Button>
+          </nav>
+
+          <footer>
+            <Button 
+              type="submit" 
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? 'Processing...' : 'Initialize Session'}
+            </Button>
+          </footer>
+        </form>
+      </section>
+    </main>
+  );
+};

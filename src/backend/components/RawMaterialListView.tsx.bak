@@ -1,0 +1,273 @@
+'use client'
+
+import React from 'react';
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { 
+  RawMaterialListState, 
+  RawMaterialListHandlers, 
+  ColumnKey 
+} from '@/backend/hooks/useRawMaterialList';
+
+interface Props {
+  state: RawMaterialListState;
+  handlers: RawMaterialListHandlers;
+}
+
+export const RawMaterialListView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <header>
+        <div>
+          <h2>Raw Materials Workspace</h2>
+          <span>Manage your factory's raw material inventory and stock health.</span>
+        </div>
+        <div>
+          <Button variant="secondary" onClick={handlers.navigateToPurchaseRecord}>
+            Record Material Purchase
+          </Button>
+          <Button variant="default" onClick={handlers.navigateToCreate}>
+            Add New Raw Material
+          </Button>
+        </div>
+      </header>
+
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Total Distinct Materials</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.kpiData ? state.kpiData.total_materials_count : '-'}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Total Inventory Value</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.kpiData ? `$${state.kpiData.total_inventory_value.toFixed(2)}` : '-'}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Low Stock Items</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.kpiData ? state.kpiData.low_stock_items_count : '-'}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Active Suppliers</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.kpiData ? state.kpiData.active_suppliers_count : '-'}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section>
+        <div>
+          <Input
+            placeholder="Search material name or code..."
+            value={state.searchInput}
+            onChange={handlers.handleSearchChange}
+            onCompositionStart={handlers.handleCompositionStart}
+            onCompositionEnd={handlers.handleCompositionEnd}
+            onKeyDown={handlers.handleSearchKeyDown}
+            onBlur={handlers.handleSearchBlur}
+          />
+          <Select
+            value={state.filters.filter_materialType || 'ALL'}
+            onValueChange={(v) => handlers.handleFilterChange('filter_materialType', v === 'ALL' ? undefined : v)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Types</SelectItem>
+              {state.filterOptions.material_types.map(t => (
+                <SelectItem key={t} value={t}>{t}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={state.filters.filter_supplierId || 'ALL'}
+            onValueChange={(v) => handlers.handleFilterChange('filter_supplierId', v === 'ALL' ? undefined : v)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Suppliers" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Suppliers</SelectItem>
+              {state.filterOptions.suppliers.map(s => (
+                <SelectItem key={s.supplier_id} value={s.supplier_id}>{s.supplier_name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
+            value={state.filters.filter_stockStatus || 'ALL'}
+            onValueChange={(v) => handlers.handleFilterChange('filter_stockStatus', v === 'ALL' ? undefined : v as any)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Status</SelectItem>
+              <SelectItem value="NORMAL">{state.STOCK_STATUS_LABELS['NORMAL']}</SelectItem>
+              <SelectItem value="LOW_STOCK">{state.STOCK_STATUS_LABELS['LOW_STOCK']}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button variant="ghost" onClick={handlers.clearFilters}>Clear Filters</Button>
+        </div>
+
+        <div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">Columns</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              {(Object.keys(state.COLUMN_LABELS) as ColumnKey[]).map(key => (
+                <DropdownMenuCheckboxItem
+                  key={key}
+                  checked={state.visibleColumns[key]}
+                  onCheckedChange={() => handlers.toggleColumn(key)}
+                >
+                  {state.COLUMN_LABELS[key]}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button variant="outline" onClick={handlers.handleExport}>Export CSV</Button>
+        </div>
+      </section>
+
+      <section>
+        <table>
+          <thead>
+            <tr>
+              {state.visibleColumns.code && <th>{state.COLUMN_LABELS.code}</th>}
+              {state.visibleColumns.type && <th>{state.COLUMN_LABELS.type}</th>}
+              {state.visibleColumns.supplier && <th>{state.COLUMN_LABELS.supplier}</th>}
+              {state.visibleColumns.price && <th>{state.COLUMN_LABELS.price}</th>}
+              {state.visibleColumns.stock && <th>{state.COLUMN_LABELS.stock}</th>}
+              {state.visibleColumns.threshold && <th>{state.COLUMN_LABELS.threshold}</th>}
+              {state.visibleColumns.value && <th>{state.COLUMN_LABELS.value}</th>}
+              {state.visibleColumns.status && <th>{state.COLUMN_LABELS.status}</th>}
+              {state.visibleColumns.actions && <th>{state.COLUMN_LABELS.actions}</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {state.isLoading ? (
+              <tr>
+                <td colSpan={9}>Loading raw materials...</td>
+              </tr>
+            ) : state.listData.length === 0 ? (
+              <tr>
+                <td colSpan={9}>No raw materials found.</td>
+              </tr>
+            ) : (
+              state.listData.map((item) => (
+                <tr key={item.rawmaterial_id}>
+                  {state.visibleColumns.code && (
+                    <td>
+                      <div>
+                        <span>{item.rawmaterial_name}</span>
+                        <br />
+                        <small>{item.rawmaterial_materialCode}</small>
+                      </div>
+                    </td>
+                  )}
+                  {state.visibleColumns.type && <td>{item.rawmaterial_materialType}</td>}
+                  {state.visibleColumns.supplier && <td>{item.supplier?.supplier_name || '-'}</td>}
+                  {state.visibleColumns.price && <td>${item.rawmaterial_unitPrice.toFixed(2)}</td>}
+                  {state.visibleColumns.stock && <td>{item.rawmaterial_quantity.toFixed(3)} {item.rawmaterial_measurementUnit}</td>}
+                  {state.visibleColumns.threshold && <td>{item.rawmaterial_lowStockThreshold.toFixed(3)} {item.rawmaterial_measurementUnit}</td>}
+                  {state.visibleColumns.value && <td>${item.rawmaterial_totalValue.toFixed(2)}</td>}
+                  {state.visibleColumns.status && (
+                    <td>
+                      <Badge variant={item.rawmaterial_stockStatus === 'LOW_STOCK' ? 'destructive' : 'default'}>
+                        {state.STOCK_STATUS_LABELS[item.rawmaterial_stockStatus]}
+                      </Badge>
+                    </td>
+                  )}
+                  {state.visibleColumns.actions && (
+                    <td>
+                      <Button variant="ghost" size="sm" onClick={() => handlers.navigateToDetail(item.rawmaterial_id)}>
+                        View
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => handlers.navigateToEdit(item.rawmaterial_id)}>
+                        Edit
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => handlers.navigateToPurchaseMaterial(item.rawmaterial_id)}>
+                        Purchase
+                      </Button>
+                    </td>
+                  )}
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </section>
+
+      <footer>
+        <div>
+          <span>
+            Showing {state.totalCount === 0 ? 0 : ((state.filters.page! - 1) * state.filters.page_size!) + 1} to {Math.min(state.filters.page! * state.filters.page_size!, state.totalCount)} of {state.totalCount} entries
+          </span>
+        </div>
+        <div>
+          <Select
+            value={state.filters.page_size?.toString()}
+            onValueChange={(v) => handlers.handleFilterChange('page_size', parseInt(v, 10))}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="10">10 per page</SelectItem>
+              <SelectItem value="20">20 per page</SelectItem>
+              <SelectItem value="50">50 per page</SelectItem>
+            </SelectContent>
+          </Select>
+          <Button
+            variant="outline"
+            disabled={state.filters.page === 1}
+            onClick={() => handlers.handleFilterChange('page', state.filters.page! - 1)}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="outline"
+            disabled={state.filters.page! * state.filters.page_size! >= state.totalCount}
+            onClick={() => handlers.handleFilterChange('page', state.filters.page! + 1)}
+          >
+            Next
+          </Button>
+        </div>
+      </footer>
+    </main>
+  );
+};

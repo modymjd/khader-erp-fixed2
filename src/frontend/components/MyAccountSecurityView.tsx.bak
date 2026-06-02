@@ -1,0 +1,281 @@
+'use client'
+import React from 'react'
+import type { UserStatus, LanguagePreference } from '@/frontend/actions/MyAccountSecurity'
+import type { MyAccountSecurityState, MyAccountSecurityHandlers } from '@/frontend/hooks/useMyAccountSecurity'
+
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Badge } from '@/components/ui/badge'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
+
+// ===== 枚举映射 =====
+const STATUS_LABELS: Record<UserStatus, string> = {
+  ACTIVE: 'Active',
+  INACTIVE: 'Inactive',
+  PENDING_APPROVAL: 'Pending Approval',
+  LOCKED: 'Locked',
+}
+
+const LANG_LABELS: Record<LanguagePreference, string> = {
+  ar: 'Arabic',
+  en: 'English',
+}
+
+interface Props {
+  state: MyAccountSecurityState
+  handlers: MyAccountSecurityHandlers
+}
+
+export const MyAccountSecurityView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      <header>
+        <div>
+          <h1>OPERATOR IDENTITY & SECURITY PROTOCOLS</h1>
+          <p>Manage access credentials, authentication layers, and active network telemetry.</p>
+        </div>
+        <Button onClick={handlers.handleNavigateToDashboard} variant="outline">
+          Return to Dashboard
+        </Button>
+      </header>
+
+      <main>
+        {/* Card A: Operator Identity & Localization */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Operator Identity & Localization</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.loadingProfile ? (
+              <div>Loading operator profile...</div>
+            ) : !state.profile ? (
+              <div>Profile data unavailable.</div>
+            ) : (
+              <div>
+                <div>
+                  <Badge variant={state.profile.status === 'ACTIVE' ? 'default' : 'destructive'}>
+                    {STATUS_LABELS[state.profile.status]}
+                  </Badge>
+                </div>
+                <dl>
+                  <dt>Full Name</dt>
+                  <dd>{state.profile.full_name}</dd>
+                  
+                  <dt>Account ID</dt>
+                  <dd>{state.profile.account_username}</dd>
+                  
+                  <dt>Employee Code</dt>
+                  <dd>{state.profile.employee_code || 'Unlinked'}</dd>
+                  
+                  <dt>Position</dt>
+                  <dd>{state.profile.employee_position || 'Unlinked'}</dd>
+                  
+                  <dt>Registered Email</dt>
+                  <dd>{state.profile.email}</dd>
+                </dl>
+                
+                <hr />
+                
+                <div>
+                  <Label>System Language Interface</Label>
+                  <Select
+                    value={state.profile.preferred_language}
+                    onValueChange={(val) => handlers.handleLanguageChange(val as LanguagePreference)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Language" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="en">{LANG_LABELS['en']}</SelectItem>
+                      <SelectItem value="ar">{LANG_LABELS['ar']}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Card B: Cryptographic Credentials */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Password Modification</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                handlers.handlePasswordSubmit()
+              }}
+            >
+              <div>
+                <Label>Current Password</Label>
+                <Input
+                  type="password"
+                  value={state.passwordForm.current_password}
+                  onChange={(e) => handlers.handlePasswordFormChange('current_password', e.target.value)}
+                  disabled={state.isPasswordSubmitting}
+                />
+              </div>
+              <div>
+                <Label>New Password</Label>
+                <Input
+                  type="password"
+                  value={state.passwordForm.new_password}
+                  onChange={(e) => handlers.handlePasswordFormChange('new_password', e.target.value)}
+                  disabled={state.isPasswordSubmitting}
+                />
+              </div>
+              <div>
+                <Label>Confirm New Password</Label>
+                <Input
+                  type="password"
+                  value={state.passwordForm.confirm_password}
+                  onChange={(e) => handlers.handlePasswordFormChange('confirm_password', e.target.value)}
+                  disabled={state.isPasswordSubmitting}
+                />
+              </div>
+              <Button
+                type="submit"
+                disabled={
+                  state.isPasswordSubmitting ||
+                  !state.passwordForm.current_password ||
+                  !state.passwordForm.new_password ||
+                  !state.passwordForm.confirm_password
+                }
+              >
+                Update Key & Revoke Other Sessions
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        {/* Card C: Multi-Factor Authentication */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Two-Factor Authentication</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.loadingProfile ? (
+              <div>Loading security status...</div>
+            ) : !state.profile ? (
+              <div>Security data unavailable.</div>
+            ) : (
+              <div>
+                <div>
+                  <Badge variant={state.profile.two_factor_enabled ? 'default' : 'secondary'}>
+                    {state.profile.two_factor_enabled ? '2FA Active' : '2FA Inactive'}
+                  </Badge>
+                  <p>Requires an authenticator app (e.g., Google Authenticator) to verify sign-in attempts.</p>
+                </div>
+                
+                <Button onClick={handlers.handleToggle2FA} variant={state.profile.two_factor_enabled ? 'destructive' : 'default'}>
+                  {state.profile.two_factor_enabled ? 'Disable 2FA' : 'Configure 2FA'}
+                </Button>
+                
+                <hr />
+                
+                <div>
+                  <Label>Recovery Codes Status</Label>
+                  <p>{state.profile.recovery_codes_count} Codes Remaining</p>
+                  <Button
+                    variant="secondary"
+                    onClick={handlers.handleGenerateCodes}
+                    disabled={!state.profile.two_factor_enabled}
+                  >
+                    Generate New Codes
+                  </Button>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Card D: Network Telemetry & Active Sessions */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Active System Sessions</CardTitle>
+            <Button 
+              variant="destructive" 
+              onClick={handlers.handleRevokeAllOtherSessions} 
+              disabled={state.loadingSessions || state.sessions.length <= 1}
+            >
+              Terminate All Unauthorized Sessions
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {state.loadingSessions ? (
+              <div>Scanning network telemetry...</div>
+            ) : state.sessions.length === 0 ? (
+              <div>No telemetry data available.</div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Device Identity</TableHead>
+                    <TableHead>IP Address</TableHead>
+                    <TableHead>Last Uplink</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {state.sessions.map((session) => (
+                    <TableRow key={session.session_id}>
+                      <TableCell>{session.device_info || 'Unidentified Client'}</TableCell>
+                      <TableCell>{session.ip_address || 'Unknown Origin'}</TableCell>
+                      <TableCell>{session.last_activity_at}</TableCell>
+                      <TableCell>
+                        <Badge variant={session.is_current ? 'default' : 'outline'}>
+                          {session.is_current ? 'Current Session' : 'Active'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={session.is_current}
+                          onClick={() => handlers.handleRevokeSession(session.session_id)}
+                        >
+                          Revoke
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </main>
+
+      {/* Recovery Codes Dialog */}
+      <Dialog open={state.codesDialogOpen} onOpenChange={handlers.setCodesDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cryptographic Recovery Codes</DialogTitle>
+            <DialogDescription>
+              Store these codes in a secure location. They will not be displayed again. Each code can be used exactly once.
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            <ul>
+              {state.generatedCodes.map((code, index) => (
+                <li key={index}>
+                  <strong>{code}</strong>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => handlers.setCodesDialogOpen(false)}>I have secured these codes</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

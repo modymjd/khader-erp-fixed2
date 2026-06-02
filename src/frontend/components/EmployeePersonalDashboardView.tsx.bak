@@ -1,0 +1,232 @@
+'use client'
+
+import React from 'react';
+import type { 
+  AttendanceStatusType, 
+  NotificationReadStatusType 
+} from '@/frontend/actions/EmployeePersonalDashboard';
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { 
+  EmployeePersonalDashboardState, 
+  EmployeePersonalDashboardHandlers 
+} from '@/frontend/hooks/useEmployeePersonalDashboard';
+
+// ===== 枚举映射 =====
+const ATTENDANCE_STATUS_LABELS: Record<AttendanceStatusType, string> = {
+  PRESENT: 'Present',
+  LATE: 'Late',
+  ABSENT: 'Absent',
+  EARLY_LEAVE: 'Early Leave',
+};
+
+const NOTIFICATION_READ_STATUS_LABELS: Record<NotificationReadStatusType, string> = {
+  UNREAD: 'Unread',
+  READ: 'Read',
+};
+
+const NOTIFICATION_TYPE_LABELS: Record<string, string> = {
+  LOW_STOCK: 'Low Stock',
+  PAYMENT_DUE: 'Payment Due',
+  ATTENDANCE_EXCEPTION: 'Attendance Exception',
+  SECURITY_ALERT: 'Security Alert',
+  GENERAL: 'General',
+};
+
+// Formatter to ensure stable rendering
+const formatTime = (isoString: string | null) => {
+  if (!isoString) return '--:--';
+  const date = new Date(isoString);
+  return new Intl.DateTimeFormat('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  }).format(date);
+};
+
+const formatDate = (isoString: string) => {
+  const date = new Date(isoString);
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit'
+  }).format(date);
+};
+
+interface Props {
+  state: EmployeePersonalDashboardState;
+  handlers: EmployeePersonalDashboardHandlers;
+}
+
+export const EmployeePersonalDashboardView = ({ state, handlers }: Props) => {
+  const { loading, data } = state;
+
+  if (loading) {
+    return (
+      <div>
+        <Skeleton />
+        <Skeleton />
+        <Skeleton />
+        <Skeleton />
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div>
+        <Card>
+          <CardContent>
+            <p>Dashboard data is currently unavailable.</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const {
+    identity,
+    today_attendance,
+    month_salary,
+    month_attendance_summary,
+    recent_notifications
+  } = data;
+
+  return (
+    <div>
+      {/* 1. Identity & Telemetry Header */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Welcome</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p>{identity?.employee_fullName}</p>
+          <p>{identity?.employee_position}</p>
+          <p>{identity?.employee_department}</p>
+          <div>
+            <p>Active Shift:</p>
+            <Badge variant="outline">{identity?.shift_name}</Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 2. Live Operations: Today's Attendance */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Today's Telemetry</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div>
+            <p>IN</p>
+            <p>{formatTime(today_attendance?.attendance_checkInAt)}</p>
+          </div>
+          <div>
+            <p>OUT</p>
+            <p>{formatTime(today_attendance?.attendance_checkOutAt)}</p>
+          </div>
+          <div>
+            <p>Current Status:</p>
+            <Badge variant={today_attendance?.attendance_status === 'PRESENT' ? 'default' : 'secondary'}>
+              {today_attendance?.attendance_status 
+                ? ATTENDANCE_STATUS_LABELS[today_attendance.attendance_status] 
+                : 'Pending'}
+            </Badge>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* 3. Financial Telemetry: Month Salary Estimate */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Current Period Projections</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div>
+            <p>Base</p>
+            <p>{month_salary?.employee_baseSalary}</p>
+          </div>
+          <div>
+            <p>Deductions</p>
+            <p>-{month_salary?.payroll_totalDeductions}</p>
+          </div>
+          <hr />
+          <div>
+            <p>Est. Net</p>
+            <p>{month_salary?.payroll_finalSalary}</p>
+          </div>
+          <Button variant="default" onClick={handlers.handleViewSalary}>
+            View Salary
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* 4. Monthly Operational Presence */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Monthly Attendance Analytics</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div>
+            <p>PRESENT</p>
+            <p>{month_attendance_summary?.summary_presentDays}</p>
+          </div>
+          <div>
+            <p>LATE</p>
+            <p>{month_attendance_summary?.summary_lateDays}</p>
+          </div>
+          <div>
+            <p>ABSENT</p>
+            <p>{month_attendance_summary?.summary_absenceDays}</p>
+          </div>
+          <div>
+            <p>EARLY LEAVE</p>
+            <p>{month_attendance_summary?.summary_earlyLeaveDays}</p>
+          </div>
+          <Button variant="default" onClick={handlers.handleViewAttendance}>
+            View Attendance
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* 5. System Logs & Alerts */}
+      <Card>
+        <CardHeader>
+          <CardTitle>System Communications</CardTitle>
+          <Badge variant="secondary">
+            {recent_notifications.filter(n => n.notification_readStatus === 'UNREAD').length} Unread
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          {recent_notifications.length === 0 ? (
+            <p>No recent communications.</p>
+          ) : (
+            <div>
+              {recent_notifications.map((notification) => (
+                <button 
+                  key={notification.notification_id}
+                  onClick={() => handlers.handleNotificationClick(notification.notification_id, notification.notification_readStatus)}
+                  disabled={notification.notification_readStatus === 'READ'}
+                >
+                  <div>
+                    <Badge variant={notification.notification_readStatus === 'UNREAD' ? 'default' : 'outline'}>
+                      {NOTIFICATION_READ_STATUS_LABELS[notification.notification_readStatus]}
+                    </Badge>
+                    <Badge variant="outline">
+                      {NOTIFICATION_TYPE_LABELS[notification.notification_type] || notification.notification_type}
+                    </Badge>
+                  </div>
+                  <p>{formatDate(notification.notification_createdAt)}</p>
+                  <p>{notification.notification_title}</p>
+                  <p>{notification.notification_message}</p>
+                </button>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

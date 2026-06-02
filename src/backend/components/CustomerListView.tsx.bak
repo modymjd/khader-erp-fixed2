@@ -1,0 +1,237 @@
+'use client'
+import React from 'react'
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import type { CustomerListState, CustomerListHandlers } from '@/backend/hooks/useCustomerList'
+
+interface Props {
+  state: CustomerListState
+  handlers: CustomerListHandlers
+}
+
+export const CustomerListView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      {/* Section 1: Page Header & Financial Insights */}
+      <section>
+        <header>
+          <h1>Customer Management</h1>
+          <span>Total Records: {state.total}</span>
+        </header>
+
+        <div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Total Active Customers</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {state.metrics?.total_active_customers ?? 0}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Total Outstanding Debt</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {state.metrics?.total_outstanding_debt ?? 0}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Unpaid Accounts Count</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {state.metrics?.unpaid_accounts_count ?? 0}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div>
+          <Button onClick={handlers.navigateToCreate}>
+            Create New Customer
+          </Button>
+        </div>
+      </section>
+
+      {/* Section 2: Command & Filter Toolbar */}
+      <section>
+        <div>
+          <Input 
+            placeholder="Search ID, Name, Phone" 
+            value={state.inputForm.keyword}
+            onChange={(e) => handlers.handleFormFieldChange('keyword', e.target.value)}
+          />
+
+          <Select 
+            value={state.inputForm.category} 
+            onValueChange={(val) => handlers.handleFormFieldChange('category', val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Customer Category" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Categories</SelectItem>
+              {state.availableCategories.map(cat => (
+                <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select 
+            value={state.inputForm.paymentStatus} 
+            onValueChange={(val) => handlers.handleFormFieldChange('paymentStatus', val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Payment Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Statuses</SelectItem>
+              <SelectItem value="FULLY_PAID">{state.PAYMENT_STATUS_LABELS.FULLY_PAID}</SelectItem>
+              <SelectItem value="PARTIALLY_PAID">{state.PAYMENT_STATUS_LABELS.PARTIALLY_PAID}</SelectItem>
+              <SelectItem value="UNPAID">{state.PAYMENT_STATUS_LABELS.UNPAID}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Input 
+            type="number"
+            placeholder="Min Debt" 
+            value={state.inputForm.minDebt}
+            onChange={(e) => handlers.handleFormFieldChange('minDebt', e.target.value)}
+          />
+          <span> - </span>
+          <Input 
+            type="number"
+            placeholder="Max Debt" 
+            value={state.inputForm.maxDebt}
+            onChange={(e) => handlers.handleFormFieldChange('maxDebt', e.target.value)}
+          />
+
+          <Button onClick={handlers.handleApplyFilters}>Apply Filters</Button>
+          <Button variant="outline" onClick={handlers.handleClearFilters}>Clear Filters</Button>
+          <Button variant="secondary" onClick={handlers.handleExportData}>Export Data</Button>
+        </div>
+      </section>
+
+      {/* Section 3: Primary Data Matrix (The Customer Table) */}
+      <section>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Customer ID</TableHead>
+              <TableHead>Customer Details</TableHead>
+              <TableHead>Category</TableHead>
+              <TableHead>Total Purchased Qty</TableHead>
+              <TableHead>Total Debt</TableHead>
+              <TableHead>Payment Status</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {state.loading ? (
+              <TableRow>
+                <TableCell>Loading customer records...</TableCell>
+              </TableRow>
+            ) : state.list.length === 0 ? (
+              <TableRow>
+                <TableCell>
+                  <div>
+                    <p>No customers found matching the current filters</p>
+                    <Button onClick={handlers.handleClearFilters}>Clear Filters</Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              state.list.map(item => (
+                <TableRow key={item.customer_id}>
+                  <TableCell>{item.customer_code}</TableCell>
+                  <TableCell>
+                    <div>
+                      <span>{item.customer_name}</span>
+                      <br />
+                      <span>{item.customer_phone || '-'}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell>{item.customer_category || '-'}</TableCell>
+                  <TableCell>{item.total_purchased_quantity}</TableCell>
+                  <TableCell>{item.total_debt}</TableCell>
+                  <TableCell>
+                    <Badge variant={item.payment_status === 'FULLY_PAID' ? 'default' : 'secondary'}>
+                      {state.PAYMENT_STATUS_LABELS[item.payment_status]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div>
+                      <Button 
+                        onClick={() => handlers.navigateToDetail(item.customer_id)}
+                      >
+                        View
+                      </Button>
+                      <Button 
+                        onClick={() => handlers.navigateToEdit(item.customer_id)}
+                      >
+                        Edit
+                      </Button>
+                      <Button 
+                        onClick={() => handlers.navigateToPayment(item.customer_id)}
+                      >
+                        Register Payment
+                      </Button>
+                      <Button 
+                        onClick={() => handlers.navigateToOrder(item.customer_id)}
+                      >
+                        Create Order
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </section>
+
+      {/* Section 4: Pagination & View Controls */}
+      <section>
+        <div>
+          <span>
+            Showing {state.startEntry} to {state.endEntry} of {state.total} entries
+          </span>
+
+          <Select 
+            value={state.pageSize.toString()} 
+            onValueChange={handlers.handlePageSizeChange}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Rows per page" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="10">10 Rows</SelectItem>
+              <SelectItem value="20">20 Rows</SelectItem>
+              <SelectItem value="50">50 Rows</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <div>
+            <Button 
+              disabled={state.page === 1 || state.loading} 
+              onClick={handlers.handlePrevPage}
+            >
+              Previous
+            </Button>
+            <span>Page {state.page}</span>
+            <Button 
+              disabled={state.endEntry >= state.total || state.loading} 
+              onClick={handlers.handleNextPage}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      </section>
+    </div>
+  )
+}

@@ -1,0 +1,294 @@
+'use client'
+
+import React from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
+import type { ProductionOrderEditState, ProductionOrderEditHandlers } from '@/backend/hooks/useProductionOrderEdit'
+
+interface Props {
+  state: ProductionOrderEditState
+  handlers: ProductionOrderEditHandlers
+}
+
+export const ProductionOrderEditView = ({ state, handlers }: Props) => {
+  if (state.isLoading) {
+    return <div>Loading production order...</div>
+  }
+
+  if (!state.orderData) {
+    return <div>Production order data could not be loaded.</div>
+  }
+
+  return (
+    <main>
+      <header>
+        <div>
+          <h2>{state.orderData.production_code}</h2>
+          <span>{state.STATUS_LABELS[state.orderData.status]}</span>
+        </div>
+        <div>
+          <Button variant="outline" onClick={handlers.onDiscard} disabled={state.isSaving}>
+            Discard Changes
+          </Button>
+          <Button onClick={handlers.handleSave} disabled={state.isLocked || state.isSaving}>
+            Save Order Updates
+          </Button>
+        </div>
+      </header>
+
+      {state.isLocked && (
+        <section>
+          <p>Status Lock Notice: This order is finalized. Editing is disabled.</p>
+        </section>
+      )}
+
+      <div>
+        {/* Left Column */}
+        <section>
+          <article>
+            <header>
+              <h3>Order Details</h3>
+            </header>
+            <div>
+              <label>Final Product</label>
+              <Select
+                value={state.formData.product_id}
+                onValueChange={(val) => handlers.handleFieldChange('product_id', val)}
+                disabled={state.isLocked || state.isStarted}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select final product" />
+                </SelectTrigger>
+                <SelectContent>
+                  {state.products.map(p => (
+                    <SelectItem key={p.product_id} value={p.product_id}>
+                      {p.product_code} - {p.product_name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div>
+              <label>Planned Quantity</label>
+              <Input
+                type="number"
+                value={state.formData.planned_quantity}
+                onChange={e => handlers.handleFieldChange('planned_quantity', Number(e.target.value))}
+                disabled={state.isLocked}
+                min={0}
+              />
+            </div>
+
+            <div>
+              <label>Production Start Date</label>
+              <Input
+                type="date"
+                value={state.formData.production_date}
+                onChange={e => handlers.handleFieldChange('production_date', e.target.value)}
+                disabled={state.isLocked}
+              />
+            </div>
+
+            <div>
+              <label>Expected Completion Date</label>
+              <Input
+                type="date"
+                value={state.formData.completion_date}
+                onChange={e => handlers.handleFieldChange('completion_date', e.target.value)}
+                disabled={state.isLocked}
+              />
+            </div>
+
+            <div>
+              <label>Notes / Specifications</label>
+              <Textarea
+                value={state.formData.notes}
+                onChange={e => handlers.handleFieldChange('notes', e.target.value)}
+                disabled={state.isLocked}
+              />
+            </div>
+          </article>
+
+          <article>
+            <header>
+              <h3>Production Progress</h3>
+            </header>
+            <div>
+              <p>Total Produced Quantity</p>
+              <strong>{state.orderData.produced_quantity}</strong>
+            </div>
+            <div>
+              <p>Total Waste Quantity</p>
+              <strong>{state.orderData.waste_quantity}</strong>
+            </div>
+          </article>
+        </section>
+
+        {/* Right Column */}
+        <section>
+          <article>
+            <header>
+              <h3>Material Requirements</h3>
+              {!state.isLocked && (
+                <Dialog open={state.isAddMaterialOpen} onOpenChange={handlers.setIsAddMaterialOpen}>
+                  <DialogTrigger asChild>
+                    <Button>Add Raw Material</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Add Raw Material</DialogTitle>
+                    </DialogHeader>
+                    <div>
+                      <Select value={state.selectedMaterialIdToAdd} onValueChange={handlers.setSelectedMaterialIdToAdd}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select raw material" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {state.availableMaterials.map(m => (
+                            <SelectItem key={m.raw_material_id} value={m.raw_material_id}>
+                              {m.material_code} - {m.material_name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        type="number"
+                        placeholder="Quantity"
+                        value={state.addMaterialQty || ''}
+                        onChange={e => handlers.setAddMaterialQty(Number(e.target.value))}
+                        min={0}
+                      />
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => handlers.setIsAddMaterialOpen(false)}>Cancel</Button>
+                      <Button onClick={handlers.confirmAddMaterial}>Add</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              )}
+            </header>
+            <p>Changing planned materials does not affect already posted consumption movements.</p>
+            <table>
+              <thead>
+                <tr>
+                  <th>Raw Material</th>
+                  <th>Unit</th>
+                  <th>Planned Qty</th>
+                  <th>Consumed Qty</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.formData.order_materials.length === 0 ? (
+                  <tr>
+                    <td colSpan={5}>No materials planned.</td>
+                  </tr>
+                ) : (
+                  state.formData.order_materials.map(m => (
+                    <tr key={m.raw_material_id}>
+                      <td>{m.material_code} - {m.material_name}</td>
+                      <td>{m.measurement_unit}</td>
+                      <td>
+                        <Input
+                          type="number"
+                          value={m.planned_quantity}
+                          onChange={e => handlers.handleUpdateMaterialQty(m.raw_material_id, Number(e.target.value))}
+                          disabled={state.isLocked}
+                          min={0}
+                        />
+                      </td>
+                      <td>{m.consumed_quantity}</td>
+                      <td>
+                        <Button
+                          variant="destructive"
+                          onClick={() => handlers.handleRemoveMaterial(m.raw_material_id)}
+                          disabled={state.isLocked || m.consumed_quantity > 0}
+                        >
+                          Remove
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </article>
+
+          <article>
+            <header>
+              <h3>Assigned Employees</h3>
+              {!state.isLocked && (
+                <Dialog open={state.isAddEmployeeOpen} onOpenChange={handlers.setIsAddEmployeeOpen}>
+                  <DialogTrigger asChild>
+                    <Button>Assign Employee</Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Assign Employee</DialogTitle>
+                    </DialogHeader>
+                    <div>
+                      <Select value={state.selectedEmployeeIdToAdd} onValueChange={handlers.setSelectedEmployeeIdToAdd}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select employee" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {state.availableEmployees.map(e => (
+                            <SelectItem key={e.employee_id} value={e.employee_id}>
+                              {e.employee_code} - {e.employee_name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <DialogFooter>
+                      <Button variant="outline" onClick={() => handlers.setIsAddEmployeeOpen(false)}>Cancel</Button>
+                      <Button onClick={handlers.confirmAddEmployee}>Assign</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              )}
+            </header>
+            <table>
+              <thead>
+                <tr>
+                  <th>Employee ID</th>
+                  <th>Employee Profile</th>
+                  <th>Department / Position</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.formData.order_employees.length === 0 ? (
+                  <tr>
+                    <td colSpan={4}>No employees assigned.</td>
+                  </tr>
+                ) : (
+                  state.formData.order_employees.map(e => (
+                    <tr key={e.employee_id}>
+                      <td>{e.employee_code}</td>
+                      <td>{e.employee_name}</td>
+                      <td>{e.department} / {e.position}</td>
+                      <td>
+                        <Button
+                          variant="destructive"
+                          onClick={() => handlers.handleRemoveEmployee(e.employee_id)}
+                          disabled={state.isLocked}
+                        >
+                          Remove
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </article>
+        </section>
+      </div>
+    </main>
+  )
+}

@@ -1,0 +1,475 @@
+'use client'
+
+import React from 'react';
+import type { InventoryItemType } from '@/backend/actions/ProductionOrderDetail';
+import type { ProductionOrderDetailState, ProductionOrderDetailHandlers } from '@/backend/hooks/useProductionOrderDetail';
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Progress } from "@/components/ui/progress";
+
+interface Props {
+  state: ProductionOrderDetailState;
+  handlers: ProductionOrderDetailHandlers;
+}
+
+export const ProductionOrderDetailView = ({ state, handlers }: Props) => {
+  const {
+    loading,
+    data,
+    isCompleteDialogOpen,
+    isSubmittingComplete,
+    completeForm,
+    isWasteDialogOpen,
+    isSubmittingWaste,
+    loadingWasteOptions,
+    wasteOptions,
+    wasteForm,
+    isCancelDialogOpen,
+    isCancelling,
+    isStarting,
+    movementFilter,
+    filteredMovements,
+    progressPercentage,
+    badgeVariant,
+    STATUS_LABELS,
+    ITEM_TYPE_LABELS
+  } = state;
+
+  const {
+    goToEdit,
+    goToFinalProduct,
+    goToRawMaterial,
+    goToDamagedList,
+    goToMovementLogFull,
+    handleStartProduction,
+    handleCancelProduction,
+    handleCompleteFormChange,
+    openCompleteDialog,
+    submitCompleteProduction,
+    handleWasteFormChange,
+    openWasteDialog,
+    submitWaste,
+    setIsCancelDialogOpen,
+    setIsCompleteDialogOpen,
+    setIsWasteDialogOpen,
+    setMovementFilter,
+    reload
+  } = handlers;
+
+  if (loading) {
+    return <div>Loading production order details...</div>;
+  }
+
+  if (!data) {
+    return (
+      <div>
+        <p>Production order not found or invalid access.</p>
+        <Button onClick={reload}>Retry</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* 1.1 Page Header Container */}
+      <header>
+        <div>
+          <span>Production Orders / {data.production_code}</span>
+        </div>
+        <div>
+          <h1>{data.production_code}</h1>
+          <Button variant="link" onClick={goToFinalProduct}>
+            {data.product_name}
+          </Button>
+          <Badge variant={badgeVariant}>{STATUS_LABELS[data.status]}</Badge>
+        </div>
+        <div>
+          {(data.status === 'PLANNED' || data.status === 'IN_PROGRESS') && (
+            <Button variant="outline" onClick={goToEdit}>Edit Order</Button>
+          )}
+          {data.status === 'PLANNED' && (
+            <Button onClick={handleStartProduction} disabled={isStarting}>
+              {isStarting ? "Starting..." : "Start Production"}
+            </Button>
+          )}
+          {data.status === 'IN_PROGRESS' && (
+            <Button onClick={openCompleteDialog}>Complete Production</Button>
+          )}
+          {(data.status === 'PLANNED' || data.status === 'IN_PROGRESS') && (
+            <Button variant="destructive" onClick={() => setIsCancelDialogOpen(true)}>Cancel Order</Button>
+          )}
+        </div>
+      </header>
+
+      {/* 1.2 Key Metrics Dashboard */}
+      <section>
+        <Card>
+          <CardHeader><CardTitle>Planned Target</CardTitle></CardHeader>
+          <CardContent>
+            <p>{data.planned_quantity} Units</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Actual Output</CardTitle></CardHeader>
+          <CardContent>
+            <p>{data.produced_quantity} Units</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Waste Yield</CardTitle></CardHeader>
+          <CardContent>
+            <p>{data.waste_quantity} Units</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Progress Indicator</CardTitle></CardHeader>
+          <CardContent>
+            <Progress value={progressPercentage} />
+            <p>{progressPercentage.toFixed(1)}%</p>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 1.3 Main Content Layout */}
+      <main>
+        <div>
+          <section>
+            <header>
+              <h2>Raw Materials Consumption</h2>
+            </header>
+            {data.materials.length === 0 ? (
+              <p>No raw materials planned.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Material Code</TableHead>
+                    <TableHead>Material Name</TableHead>
+                    <TableHead>Planned</TableHead>
+                    <TableHead>Consumed</TableHead>
+                    <TableHead>Variance</TableHead>
+                    <TableHead>Global Stock</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.materials.map(mat => (
+                    <TableRow key={mat.material_id}>
+                      <TableCell>{mat.material_code}</TableCell>
+                      <TableCell>
+                        <Button variant="link" onClick={() => goToRawMaterial(mat.material_id)}>
+                          {mat.material_name}
+                        </Button>
+                      </TableCell>
+                      <TableCell>{mat.planned_quantity}</TableCell>
+                      <TableCell>{mat.consumed_quantity}</TableCell>
+                      <TableCell>{mat.variance}</TableCell>
+                      <TableCell>{mat.global_stock_quantity}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </section>
+
+          <section>
+            <header>
+              <h2>Waste & Damaged Inventory</h2>
+              <Button onClick={openWasteDialog}>Log Waste</Button>
+            </header>
+            {data.waste_records.length === 0 ? (
+              <p>No waste records found.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Damage Code</TableHead>
+                    <TableHead>Item Details</TableHead>
+                    <TableHead>Quantity Lost</TableHead>
+                    <TableHead>Reason</TableHead>
+                    <TableHead>Responsible Employee</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.waste_records.map(waste => (
+                    <TableRow key={waste.damage_id}>
+                      <TableCell>{waste.damage_code}</TableCell>
+                      <TableCell>{waste.item_details}</TableCell>
+                      <TableCell>{waste.quantity_lost}</TableCell>
+                      <TableCell>{waste.reason}</TableCell>
+                      <TableCell>{waste.responsible_employee_name || 'N/A'}</TableCell>
+                      <TableCell>
+                        <Button variant="ghost" onClick={() => goToDamagedList(waste.responsible_employee_id)}>
+                          View List
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </section>
+
+          <section>
+            <header>
+              <h2>Linked Inventory Movements</h2>
+              <div>
+                <Button variant={movementFilter === 'ALL' ? 'default' : 'outline'} onClick={() => setMovementFilter('ALL')}>All</Button>
+                <Button variant={movementFilter === 'PRODUCTION_CONSUMPTION' ? 'default' : 'outline'} onClick={() => setMovementFilter('PRODUCTION_CONSUMPTION')}>Consumption</Button>
+                <Button variant={movementFilter === 'PRODUCTION_OUTPUT' ? 'default' : 'outline'} onClick={() => setMovementFilter('PRODUCTION_OUTPUT')}>Output</Button>
+                <Button variant="ghost" onClick={() => goToMovementLogFull()}>View Full Log</Button>
+              </div>
+            </header>
+            {filteredMovements.length === 0 ? (
+              <p>No inventory movements linked yet.</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Timestamp</TableHead>
+                    <TableHead>Movement Type</TableHead>
+                    <TableHead>Item Details</TableHead>
+                    <TableHead>Quantity Change</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredMovements.map(mov => (
+                    <TableRow key={mov.movement_id}>
+                      <TableCell>{new Date(mov.timestamp).toLocaleString()}</TableCell>
+                      <TableCell>{mov.movement_type}</TableCell>
+                      <TableCell>{mov.item_details}</TableCell>
+                      <TableCell>{mov.quantity_change}</TableCell>
+                      <TableCell>
+                        <Button variant="ghost" onClick={() => goToMovementLogFull(mov.movement_type)}>
+                          Audit Trail
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </section>
+        </div>
+
+        <aside>
+          <section>
+            <h2>Production Lifecycle</h2>
+            <ul>
+              <li><strong>Production Date:</strong> {new Date(data.production_date).toLocaleDateString()}</li>
+              <li><strong>Actual Completion Date:</strong> {data.actual_completion_date ? new Date(data.actual_completion_date).toLocaleDateString() : 'Pending'}</li>
+              <li><strong>Created By:</strong> {data.created_by_name || 'System'}</li>
+              <li><strong>Created At:</strong> {new Date(data.created_at).toLocaleString()}</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>Assigned Crew</h2>
+            {data.crew.length === 0 ? (
+              <p>No employees assigned.</p>
+            ) : (
+              <ul>
+                {data.crew.map(member => (
+                  <li key={member.employee_id}>
+                    <span>{member.employee_code} - {member.employee_name} ({member.position})</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section>
+            <h2>Notes & Remarks</h2>
+            <p>{data.notes || 'No remarks provided.'}</p>
+          </section>
+        </aside>
+      </main>
+
+      <Dialog open={isCompleteDialogOpen} onOpenChange={setIsCompleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Complete Production</DialogTitle>
+          </DialogHeader>
+          <div>
+            <label>Produced Quantity</label>
+            <Input 
+              type="number" 
+              value={completeForm.produced_quantity} 
+              onChange={e => handleCompleteFormChange('produced_quantity', e.target.value)} 
+              disabled={isSubmittingComplete}
+            />
+          </div>
+          <div>
+            <label>Waste Quantity (Optional)</label>
+            <Input 
+              type="number" 
+              value={completeForm.waste_quantity} 
+              onChange={e => handleCompleteFormChange('waste_quantity', e.target.value)} 
+              disabled={isSubmittingComplete}
+            />
+          </div>
+          {Number(completeForm.waste_quantity) > 0 && (
+            <>
+              <div>
+                <label>Waste Reason</label>
+                <Input 
+                  value={completeForm.waste_reason} 
+                  onChange={e => handleCompleteFormChange('waste_reason', e.target.value)} 
+                  disabled={isSubmittingComplete}
+                />
+              </div>
+              {wasteOptions && (
+                <div>
+                  <label>Responsible Employee</label>
+                  <Select 
+                    value={completeForm.responsible_employee_id} 
+                    onValueChange={val => handleCompleteFormChange('responsible_employee_id', val)}
+                    disabled={isSubmittingComplete}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Employee (Optional)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {wasteOptions.employees.map(emp => (
+                        <SelectItem key={emp.id} value={emp.id}>{emp.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCompleteDialogOpen(false)} disabled={isSubmittingComplete}>Cancel</Button>
+            <Button onClick={submitCompleteProduction} disabled={isSubmittingComplete}>
+              {isSubmittingComplete ? 'Saving...' : 'Submit'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isWasteDialogOpen} onOpenChange={setIsWasteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Log Production Waste</DialogTitle>
+          </DialogHeader>
+          {loadingWasteOptions ? (
+            <p>Loading options...</p>
+          ) : (
+            <>
+              <div>
+                <label>Item Type</label>
+                <Select 
+                  value={wasteForm.item_type} 
+                  onValueChange={val => handleWasteFormChange('item_type', val as InventoryItemType)}
+                  disabled={isSubmittingWaste}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select Item Type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="RAW_MATERIAL">{ITEM_TYPE_LABELS['RAW_MATERIAL']}</SelectItem>
+                    <SelectItem value="FINAL_PRODUCT">{ITEM_TYPE_LABELS['FINAL_PRODUCT']}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {wasteForm.item_type && wasteOptions && (
+                <div>
+                  <label>Select Item</label>
+                  <Select 
+                    value={wasteForm.item_id} 
+                    onValueChange={val => handleWasteFormChange('item_id', val)}
+                    disabled={isSubmittingWaste}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select specific item" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {wasteForm.item_type === 'RAW_MATERIAL' && wasteOptions.raw_materials.map(rm => (
+                        <SelectItem key={rm.id} value={rm.id}>{rm.name}</SelectItem>
+                      ))}
+                      {wasteForm.item_type === 'FINAL_PRODUCT' && (
+                        <SelectItem value={wasteOptions.final_product.id}>{wasteOptions.final_product.name}</SelectItem>
+                      )}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <div>
+                <label>Quantity Lost</label>
+                <Input 
+                  type="number" 
+                  value={wasteForm.quantity_lost} 
+                  onChange={e => handleWasteFormChange('quantity_lost', e.target.value)} 
+                  disabled={isSubmittingWaste}
+                />
+              </div>
+
+              <div>
+                <label>Reason</label>
+                <Input 
+                  value={wasteForm.reason} 
+                  onChange={e => handleWasteFormChange('reason', e.target.value)} 
+                  disabled={isSubmittingWaste}
+                />
+              </div>
+
+              {wasteOptions && (
+                <div>
+                  <label>Responsible Employee</label>
+                  <Select 
+                    value={wasteForm.responsible_employee_id} 
+                    onValueChange={val => handleWasteFormChange('responsible_employee_id', val)}
+                    disabled={isSubmittingWaste}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Employee (Optional)" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      {wasteOptions.employees.map(emp => (
+                        <SelectItem key={emp.id} value={emp.id}>{emp.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setIsWasteDialogOpen(false)} disabled={isSubmittingWaste}>Cancel</Button>
+                <Button onClick={submitWaste} disabled={isSubmittingWaste}>
+                  {isSubmittingWaste ? 'Saving...' : 'Submit'}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isCancelDialogOpen} onOpenChange={setIsCancelDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Cancel Production Order</DialogTitle>
+          </DialogHeader>
+          <p>Are you sure you want to cancel this production order? This action cannot be undone and will not produce any output stock.</p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsCancelDialogOpen(false)} disabled={isCancelling}>No, Keep It</Button>
+            <Button variant="destructive" onClick={handleCancelProduction} disabled={isCancelling}>
+              {isCancelling ? 'Cancelling...' : 'Yes, Cancel Order'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,278 @@
+'use client'
+import React from 'react'
+import { 
+  Button, 
+  Input, 
+  Select, 
+  SelectTrigger, 
+  SelectValue, 
+  SelectContent, 
+  SelectItem,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  Badge,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter
+} from '@/backend/components/ui';
+import type { MaterialPurchaseListState, MaterialPurchaseListHandlers } from '@/backend/hooks/useMaterialPurchaseList'
+
+interface Props {
+  state: MaterialPurchaseListState
+  handlers: MaterialPurchaseListHandlers
+}
+
+export const MaterialPurchaseListView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <header>
+        <section>
+          <article>
+            <span>Total Purchase Volume:</span>
+            <strong>{state.kpis.totalPurchaseVolume}</strong>
+          </article>
+          <article>
+            <span>Total Spend Amount:</span>
+            <strong>{state.kpis.totalSpendAmount}</strong>
+          </article>
+          <article>
+            <span>Outstanding Balance:</span>
+            <strong>{state.kpis.outstandingBalance}</strong>
+          </article>
+        </section>
+        <section>
+          <Button onClick={handlers.navigateToCreate}>+ Create Purchase</Button>
+        </section>
+      </header>
+
+      <section>
+        <Tabs value={state.viewTab} onValueChange={handlers.handleTabChange}>
+          <TabsList>
+            <TabsTrigger value="ALL">{state.tabLabels.ALL}</TabsTrigger>
+            <TabsTrigger value="PENDING">{state.tabLabels.PENDING}</TabsTrigger>
+            <TabsTrigger value="RECENT">{state.tabLabels.RECENT}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </section>
+
+      <section>
+        <fieldset>
+          <Input 
+            placeholder="Search by ID or Code" 
+            value={state.filterForm.keyword} 
+            onChange={(e) => handlers.handleFilterFormChange('keyword', e.target.value)} 
+          />
+          
+          <Select 
+            value={state.filterForm.supplierId} 
+            onValueChange={(val) => handlers.handleFilterFormChange('supplierId', val === 'ALL' ? '' : val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Suppliers" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Suppliers</SelectItem>
+              {state.suppliers.map(s => (
+                <SelectItem key={s.id} value={s.id}>{s.name} ({s.code})</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select 
+            value={state.filterForm.paymentStatus} 
+            onValueChange={(val) => handlers.handleFilterFormChange('paymentStatus', val === 'ALL' ? '' : val as any)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Statuses</SelectItem>
+              {Object.entries(state.statusLabels).map(([key, label]) => (
+                <SelectItem key={key} value={key}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Input 
+            type="date" 
+            value={state.filterForm.startDate} 
+            onChange={(e) => handlers.handleFilterFormChange('startDate', e.target.value)} 
+          />
+          <Input 
+            type="date" 
+            value={state.filterForm.endDate} 
+            onChange={(e) => handlers.handleFilterFormChange('endDate', e.target.value)} 
+          />
+
+          <Button onClick={handlers.applyFilters}>Search</Button>
+          <Button variant="outline" onClick={handlers.clearFilters}>Clear</Button>
+        </fieldset>
+      </section>
+
+      <section>
+        {state.loading ? (
+          <div>Loading...</div>
+        ) : state.list.length === 0 ? (
+          <div>No purchase records found.</div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Purchase ID</TableHead>
+                <TableHead>Supplier</TableHead>
+                <TableHead>Purchase Date</TableHead>
+                <TableHead>Items</TableHead>
+                <TableHead>Total Amount</TableHead>
+                <TableHead>Paid</TableHead>
+                <TableHead>Remaining</TableHead>
+                <TableHead>Payment Status</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {state.list.map((item) => (
+                <TableRow key={item.purchaseId}>
+                  <TableCell>
+                    <a href="#" onClick={(e) => { e.preventDefault(); handlers.navigateToDetail(item.purchaseId); }}>
+                      {item.purchaseCode}
+                    </a>
+                  </TableCell>
+                  <TableCell>
+                    <div>{item.supplierName}</div>
+                    <small>{item.supplierCode}</small>
+                  </TableCell>
+                  <TableCell>{item.purchaseDate.split('T')[0]}</TableCell>
+                  <TableCell>{item.itemsCount}</TableCell>
+                  <TableCell>{item.totalAmount}</TableCell>
+                  <TableCell>{item.paidAmount}</TableCell>
+                  <TableCell>
+                    <strong>{item.remainingAmount}</strong>
+                  </TableCell>
+                  <TableCell>
+                    <Badge 
+                      variant={
+                        item.paymentStatus === 'UNPAID' ? 'destructive' : 
+                        item.paymentStatus === 'PARTIALLY_PAID' ? 'secondary' : 'default'
+                      }
+                    >
+                      {state.statusLabels[item.paymentStatus]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Button variant="outline" size="sm" onClick={() => handlers.navigateToDetail(item.purchaseId)}>
+                      View
+                    </Button>
+                    {item.paymentStatus !== 'FULLY_PAID' && (
+                      <Button size="sm" onClick={() => handlers.openPaymentDialog(item)}>
+                        Record Payment
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
+
+      <footer>
+        <span>Total Records: {state.total}</span>
+        <fieldset>
+          <Select value={state.pageSize.toString()} onValueChange={(v) => handlers.setPageSize(Number(v))}>
+            <SelectTrigger>
+              <SelectValue placeholder="Page Size" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="20">20</SelectItem>
+              <SelectItem value="50">50</SelectItem>
+              <SelectItem value="100">100</SelectItem>
+            </SelectContent>
+          </Select>
+          
+          <Button disabled={state.page <= 1} onClick={() => handlers.setPage(state.page - 1)}>Prev</Button>
+          <span>Page {state.page}</span>
+          <Button disabled={state.page * state.pageSize >= state.total} onClick={() => handlers.setPage(state.page + 1)}>Next</Button>
+        </fieldset>
+      </footer>
+
+      {/* Record Payment Dialog */}
+      <Dialog open={state.paymentDialogOpen} onOpenChange={handlers.setPaymentDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record Payment for {state.selectedPurchase?.purchaseCode}</DialogTitle>
+          </DialogHeader>
+          <section>
+            <fieldset>
+              <label>Amount (Max: {state.selectedPurchase?.remainingAmount})</label>
+              <Input 
+                type="number" 
+                min="0.01"
+                step="0.01"
+                max={state.selectedPurchase?.remainingAmount}
+                value={state.paymentForm.amount} 
+                onChange={(e) => handlers.handlePaymentFormChange('amount', e.target.value)} 
+              />
+            </fieldset>
+            
+            <fieldset>
+              <label>Payment Method</label>
+              <Select 
+                value={state.paymentForm.paymentMethod} 
+                onValueChange={(v) => handlers.handlePaymentFormChange('paymentMethod', v as any)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(state.methodLabels).map(([k, v]) => (
+                    <SelectItem key={k} value={k}>{v}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </fieldset>
+
+            <fieldset>
+              <label>Payment Date</label>
+              <Input 
+                type="date" 
+                value={state.paymentForm.paymentDate} 
+                onChange={(e) => handlers.handlePaymentFormChange('paymentDate', e.target.value)} 
+              />
+            </fieldset>
+
+            <fieldset>
+              <label>Reference</label>
+              <Input 
+                placeholder="Transaction ID, Cheque Number..."
+                value={state.paymentForm.reference} 
+                onChange={(e) => handlers.handlePaymentFormChange('reference', e.target.value)} 
+              />
+            </fieldset>
+
+            <fieldset>
+              <label>Notes</label>
+              <Input 
+                placeholder="Optional notes"
+                value={state.paymentForm.notes} 
+                onChange={(e) => handlers.handlePaymentFormChange('notes', e.target.value)} 
+              />
+            </fieldset>
+          </section>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setPaymentDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handlers.submitPayment}>Submit Payment</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </main>
+  );
+}

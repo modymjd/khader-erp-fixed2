@@ -1,0 +1,410 @@
+'use client'
+
+import React from 'react';
+import type {
+  AccessRequestType,
+  AccessRequestStatus,
+  SystemRole,
+  EmployeeMatchStatus
+} from '@/backend/actions/AccessRequests';
+import type { AccessRequestsState, AccessRequestsHandlers } from '@/backend/hooks/useAccessRequests';
+
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardFooter
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
+} from '@/components/ui/table';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter
+} from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Skeleton } from '@/components/ui/skeleton';
+
+// ===== 枚举映射 =====
+const REQUEST_TYPE_LABELS: Record<AccessRequestType, string> = {
+  FRONTEND_REGISTER: 'Frontend Register',
+  BACKEND_REGISTER: 'Backend Register',
+  PASSWORD_RESET: 'Password Reset'
+};
+
+const STATUS_LABELS: Record<AccessRequestStatus, string> = {
+  PENDING: 'Pending',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected'
+};
+
+const ROLE_LABELS: Record<SystemRole, string> = {
+  ADMIN: 'Admin',
+  SALES_MANAGER: 'Sales Manager',
+  INVENTORY_MANAGER: 'Inventory Manager',
+  HR_MANAGER: 'HR Manager',
+  EMPLOYEE: 'Employee'
+};
+
+const MATCH_STATUS_LABELS: Record<EmployeeMatchStatus, string> = {
+  MATCH_FOUND: 'Match Found',
+  NO_MATCH: 'No Match',
+  NOT_APPLICABLE: 'Not Applicable'
+};
+
+interface Props {
+  state: AccessRequestsState;
+  handlers: AccessRequestsHandlers;
+}
+
+export const AccessRequestsView = ({ state, handlers }: Props) => {
+  const {
+    kpis,
+    list,
+    total,
+    loadingList,
+    selectedId,
+    detail,
+    loadingDetail,
+    page,
+    pageSize,
+    searchInput,
+    statusFilter,
+    typeFilter,
+    roleFilter,
+    approveDialogOpen,
+    rejectDialogOpen,
+    submitting,
+    approveForm,
+    rejectForm
+  } = state;
+
+  return (
+    <div>
+      {/* Header Section (KPIs) */}
+      <header>
+        <div>
+          <h2>Access Requests Control Center</h2>
+          <Button variant="outline" size="sm" onClick={handlers.navigateToReset}>
+            Reset View
+          </Button>
+        </div>
+        
+        <div>
+          {kpis ? (
+            <>
+              <Card onClick={() => handlers.navigateToStatus('PENDING')}>
+                <CardHeader><CardTitle>Total Pending</CardTitle></CardHeader>
+                <CardContent>{kpis.total_pending}</CardContent>
+              </Card>
+              <Card onClick={() => handlers.navigateToType('FRONTEND_REGISTER')}>
+                <CardHeader><CardTitle>Pending Registrations</CardTitle></CardHeader>
+                <CardContent>{kpis.pending_registrations}</CardContent>
+              </Card>
+              <Card onClick={() => handlers.navigateToType('PASSWORD_RESET')}>
+                <CardHeader><CardTitle>Pending Password Resets</CardTitle></CardHeader>
+                <CardContent>{kpis.pending_password_resets}</CardContent>
+              </Card>
+              <Card>
+                <CardHeader><CardTitle>Processed Today</CardTitle></CardHeader>
+                <CardContent>{kpis.processed_today}</CardContent>
+              </Card>
+            </>
+          ) : (
+            Array(4).fill(0).map((_, i) => <Skeleton key={i} />)
+          )}
+        </div>
+      </header>
+
+      {/* Workspace Section (Split-Pane Layout) */}
+      <main>
+        
+        {/* Left Pane: Requests Queue */}
+        <section>
+          <div>
+            <Input 
+              placeholder="Search Account, Email, Code..." 
+              value={searchInput}
+              onChange={(e) => handlers.handleSearchChange(e.target.value)}
+              onCompositionStart={handlers.handleCompositionStart}
+              onCompositionEnd={handlers.handleCompositionEnd}
+            />
+
+            <Tabs 
+              value={statusFilter} 
+              onValueChange={(v) => handlers.setStatusFilter(v as any)}
+            >
+              <TabsList>
+                <TabsTrigger value="ALL">All Status</TabsTrigger>
+                <TabsTrigger value="PENDING">Pending</TabsTrigger>
+                <TabsTrigger value="APPROVED">Approved</TabsTrigger>
+                <TabsTrigger value="REJECTED">Rejected</TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            <Select value={typeFilter} onValueChange={(v) => handlers.setTypeFilter(v as any)}>
+              <SelectTrigger><SelectValue placeholder="Request Type" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Types</SelectItem>
+                {Object.entries(REQUEST_TYPE_LABELS).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>{v}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={roleFilter} onValueChange={(v) => handlers.setRoleFilter(v as any)}>
+              <SelectTrigger><SelectValue placeholder="Requested Role" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Roles</SelectItem>
+                {Object.entries(ROLE_LABELS).map(([k, v]) => (
+                  <SelectItem key={k} value={k}>{v}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Button variant="secondary" onClick={handlers.refreshList}>Refresh</Button>
+          </div>
+
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Account</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loadingList ? (
+                <TableRow>
+                  <TableCell colSpan={5}>Loading...</TableCell>
+                </TableRow>
+              ) : list.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5}>No records found.</TableCell>
+                </TableRow>
+              ) : (
+                list.map(item => (
+                  <TableRow key={item.request_id} onClick={() => handlers.setSelectedId(item.request_id)}>
+                    <TableCell>{new Date(item.submitted_at).toLocaleString()}</TableCell>
+                    <TableCell><Badge>{REQUEST_TYPE_LABELS[item.request_type]}</Badge></TableCell>
+                    <TableCell>{item.account} <br/> {item.email}</TableCell>
+                    <TableCell><Badge variant="outline">{ROLE_LABELS[item.requested_role]}</Badge></TableCell>
+                    <TableCell><Badge>{STATUS_LABELS[item.status]}</Badge></TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+
+          <div>
+            <Button 
+              disabled={page <= 1} 
+              onClick={() => handlers.setPage(p => p - 1)}
+            >
+              Previous
+            </Button>
+            <span>Page {page}</span>
+            <Button 
+              disabled={page * pageSize >= total} 
+              onClick={() => handlers.setPage(p => p + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </section>
+
+        {/* Right Pane: Request Detail */}
+        <aside>
+          {!selectedId ? (
+            <div>Select a request to view details</div>
+          ) : loadingDetail ? (
+            <div>Loading details...</div>
+          ) : detail ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Request #{detail.request_id}</CardTitle>
+                <div>
+                  <Badge>{STATUS_LABELS[detail.status]}</Badge>
+                  <span>{new Date(detail.submitted_at).toLocaleString()}</span>
+                </div>
+              </CardHeader>
+
+              <CardContent>
+                <div>
+                  <h3>Applicant Identity</h3>
+                  <div>
+                    <Label>Account Name</Label>
+                    <div>{detail.account}</div>
+                  </div>
+                  <div>
+                    <Label>Email</Label>
+                    <div>{detail.email}</div>
+                  </div>
+                  <div>
+                    <Label>Employee Code / Staff ID</Label>
+                    <div>{detail.employee_code || detail.staff_identifier || 'N/A'}</div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3>System Verification</h3>
+                  <div>
+                    <Label>Match Status</Label>
+                    <div>{MATCH_STATUS_LABELS[detail.employee_match_status]}</div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3>Request Context</h3>
+                  <div>
+                    <Label>Target Request Type</Label>
+                    <div>{REQUEST_TYPE_LABELS[detail.request_type]}</div>
+                  </div>
+                  <div>
+                    <Label>Requested Role</Label>
+                    <div>{ROLE_LABELS[detail.requested_role]}</div>
+                  </div>
+                  <div>
+                    <Label>Reason Statement</Label>
+                    <Textarea readOnly value={detail.reason || 'No reason provided.'} />
+                  </div>
+                </div>
+
+                {detail.status !== 'PENDING' && (
+                  <div>
+                    <h3>Audit Trail</h3>
+                    <div>
+                      <Label>Reviewed By</Label>
+                      <div>{detail.reviewed_by_name || 'System'}</div>
+                    </div>
+                    <div>
+                      <Label>Reviewed At</Label>
+                      <div>{detail.reviewed_at ? new Date(detail.reviewed_at).toLocaleString() : 'N/A'}</div>
+                    </div>
+                    {detail.status === 'REJECTED' && (
+                      <div>
+                        <Label>Decision Reason</Label>
+                        <Textarea readOnly value={detail.decision_reason || ''} />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+
+              <CardFooter>
+                {detail.status === 'PENDING' ? (
+                  <>
+                    <Button variant="destructive" onClick={handlers.openRejectDialog}>Reject Request</Button>
+                    <Button variant="default" onClick={handlers.openApproveDialog}>Approve Request</Button>
+                  </>
+                ) : (
+                  <div>
+                    <span>This request has been finalized.</span>
+                    {detail.status === 'APPROVED' && (
+                      <div>
+                        <Button variant="link" onClick={handlers.navigateToUserManagement}>Manage Users</Button>
+                        <Button variant="link" onClick={() => handlers.navigateToSameRole(detail.requested_role)}>
+                          View Same Role
+                        </Button>
+                        <Button variant="link" onClick={handlers.navigateToActiveUsers}>
+                          View Active Users
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </CardFooter>
+            </Card>
+          ) : (
+            <div>Failed to load detail</div>
+          )}
+        </aside>
+      </main>
+
+      {/* Approve Dialog */}
+      <Dialog open={approveDialogOpen} onOpenChange={handlers.setApproveDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Approve Request</DialogTitle>
+          </DialogHeader>
+          
+          {detail?.request_type === 'PASSWORD_RESET' ? (
+            <div>
+              <div>
+                <Label>Set Temporary Password</Label>
+                <Input 
+                  type="text" 
+                  value={approveForm.temporary_password || ''} 
+                  onChange={(e) => handlers.handleApproveFormChange('temporary_password', e.target.value)} 
+                />
+              </div>
+              <div>
+                <Checkbox 
+                  checked={approveForm.force_password_change} 
+                  onCheckedChange={(checked) => handlers.handleApproveFormChange('force_password_change', checked === true)} 
+                />
+                <Label>Force Password Change at Next Login</Label>
+              </div>
+            </div>
+          ) : (
+            <div>
+              Are you sure you want to approve this registration request? 
+              This will activate the user account.
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setApproveDialogOpen(false)}>Cancel</Button>
+            <Button disabled={submitting} onClick={handlers.executeApprove}>Confirm Approve</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Dialog */}
+      <Dialog open={rejectDialogOpen} onOpenChange={handlers.setRejectDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reject Request</DialogTitle>
+          </DialogHeader>
+          
+          <div>
+            <Label>Decision Reason (Required for Audit)</Label>
+            <Textarea 
+              value={rejectForm.decision_reason} 
+              onChange={(e) => handlers.handleRejectFormChange('decision_reason', e.target.value)} 
+            />
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setRejectDialogOpen(false)}>Cancel</Button>
+            <Button variant="destructive" disabled={submitting} onClick={handlers.executeReject}>Confirm Reject</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};

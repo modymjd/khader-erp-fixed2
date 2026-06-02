@@ -1,0 +1,17 @@
+{
+  "#0a0d14": "background",
+  "#e2e8f0": "foreground",
+  "#f59e0b": "primary",
+  "#111827": "card",
+  "#0ea5e9": "secondary",
+  "#f8fafc": "secondary-foreground",
+  "#14b8a6": "accent",
+  "#022c22": "accent-foreground",
+  "#1e293b": "muted",
+  "#94a3b8": "muted-foreground",
+  "#ef4444": "destructive",
+  "#fef2f2": "destructive-foreground",
+  "#f1f5f9": "card-foreground",
+  "#334155": "border",
+  "#0f172a": "input"
+}

@@ -1,0 +1,118 @@
+'use client'
+
+import React from 'react'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import type { ManualRevenueCreateState, ManualRevenueCreateHandlers } from '@/backend/hooks/useManualRevenueCreate'
+
+interface Props {
+  state: ManualRevenueCreateState
+  handlers: ManualRevenueCreateHandlers
+}
+
+export const ManualRevenueCreateView = ({ state, handlers }: Props) => {
+  const { formData, isSubmitting, paymentMethodLabels } = state
+  const { handleFieldChange, handleSubmit, handleCancel } = handlers
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <section>
+        <h2>Primary Details</h2>
+        
+        <div>
+          <label>Description</label>
+          <Input 
+            value={formData.description} 
+            onChange={(e) => handleFieldChange('description', e.target.value)} 
+            placeholder="e.g., Consulting services, Scrap material sale"
+            disabled={isSubmitting}
+            required 
+          />
+        </div>
+
+        <div>
+          <label>Revenue Date</label>
+          <Input 
+            type="date" 
+            value={formData.date} 
+            onChange={(e) => handleFieldChange('date', e.target.value)} 
+            disabled={isSubmitting}
+            required 
+          />
+        </div>
+      </section>
+
+      <section>
+        <h2>Financial Data</h2>
+
+        <div>
+          <label>Amount</label>
+          <Input 
+            type="number" 
+            min="0.01" 
+            step="0.01" 
+            value={formData.amount} 
+            onChange={(e) => handleFieldChange('amount', e.target.value)} 
+            placeholder="0.00"
+            disabled={isSubmitting}
+            required 
+          />
+        </div>
+
+        <div>
+          <label>Payment Method</label>
+          <Select 
+            value={formData.paymentMethod} 
+            onValueChange={(v) => handleFieldChange('paymentMethod', v as any)}
+            disabled={isSubmitting}
+            required
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select payment method" />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(paymentMethodLabels).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </section>
+
+      <section>
+        <h2>Additional Documentation</h2>
+        
+        <div>
+          <label>Revenue Purpose / Notes</label>
+          <Textarea 
+            value={formData.notes} 
+            onChange={(e) => handleFieldChange('notes', e.target.value)} 
+            placeholder="Provide any extended details, reference numbers, or context..."
+            disabled={isSubmitting}
+          />
+        </div>
+      </section>
+
+      <div>
+        <Button 
+          type="button" 
+          variant="outline" 
+          onClick={handleCancel}
+          disabled={isSubmitting}
+        >
+          Cancel
+        </Button>
+        <Button 
+          type="submit" 
+          disabled={isSubmitting}
+        >
+          Create Revenue
+        </Button>
+      </div>
+    </form>
+  )
+}

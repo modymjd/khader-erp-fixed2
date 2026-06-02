@@ -1,0 +1,375 @@
+'use client'
+
+import React from 'react'
+import type { PayrollScopeType } from '@/backend/actions/PayrollGenerate'
+import type { PayrollGenerateState, PayrollGenerateHandlers } from '@/backend/hooks/usePayrollGenerate'
+import { 
+  Button 
+} from '@/components/ui/button'
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select'
+import { 
+  RadioGroup, 
+  RadioGroupItem 
+} from '@/components/ui/radio-group'
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from '@/components/ui/table'
+import { 
+  Card, 
+  CardContent, 
+  CardHeader, 
+  CardTitle,
+  CardDescription
+} from '@/components/ui/card'
+import { 
+  Input 
+} from '@/components/ui/input'
+import { 
+  Checkbox 
+} from '@/components/ui/checkbox'
+import {
+  Label
+} from '@/components/ui/label'
+import {
+  Badge
+} from '@/components/ui/badge'
+
+interface Props {
+  state: PayrollGenerateState
+  handlers: PayrollGenerateHandlers
+}
+
+// ===== Enums Mapping =====
+const SCOPE_TYPE_LABELS: Record<PayrollScopeType, string> = {
+  ALL: 'All Employees',
+  DEPARTMENT: 'By Department',
+  CUSTOM: 'Custom Selection'
+}
+
+export const PayrollGenerateView = ({ state, handlers }: Props) => {
+  const {
+    optionsLoading,
+    departments,
+    employees,
+    periodYear,
+    periodMonth,
+    scopeType,
+    selectedDepartment,
+    selectedEmployees,
+    previewLoading,
+    previewData,
+    searchKeyword,
+    generating,
+    yearOptions,
+    monthOptions,
+    filteredPreviewList
+  } = state
+
+  const {
+    setPeriodYear,
+    setPeriodMonth,
+    setScopeType,
+    setSelectedDepartment,
+    handleReset,
+    handlePreview,
+    handleGenerate,
+    handleEmployeeToggle,
+    handleSearchChange,
+    handleExportCSV
+  } = handlers
+
+  return (
+    <main>
+      <header>
+        <div>
+          <h2>Payroll Generation Control</h2>
+          <nav>
+            <span>HR & Payroll</span> / <span>Generate Payroll</span>
+          </nav>
+        </div>
+        <div>
+          <Button variant="outline" onClick={handleReset} disabled={generating}>
+            Cancel / Reset
+          </Button>
+          <Button onClick={handleGenerate} disabled={generating || !previewData}>
+            {generating ? 'Generating...' : 'Generate Payroll Records'}
+          </Button>
+        </div>
+      </header>
+
+      <section>
+        <div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Generation Parameters</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <fieldset disabled={optionsLoading || generating}>
+                <div>
+                  <Label>Period Year</Label>
+                  <Select
+                    value={String(periodYear)}
+                    onValueChange={(val) => setPeriodYear(Number(val))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Year" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {yearOptions.map((year) => (
+                        <SelectItem key={year} value={String(year)}>
+                          {year}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label>Period Month</Label>
+                  <Select
+                    value={String(periodMonth)}
+                    onValueChange={(val) => setPeriodMonth(Number(val))}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Month" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {monthOptions.map((month) => (
+                        <SelectItem key={month} value={String(month)}>
+                          {month}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div>
+                  <Label>Scope Definition</Label>
+                  <RadioGroup
+                    value={scopeType}
+                    onValueChange={(val) => setScopeType(val as PayrollScopeType)}
+                  >
+                    <div>
+                      <RadioGroupItem value="ALL" id="scope-all" />
+                      <Label htmlFor="scope-all">{SCOPE_TYPE_LABELS.ALL}</Label>
+                    </div>
+                    <div>
+                      <RadioGroupItem value="DEPARTMENT" id="scope-dept" />
+                      <Label htmlFor="scope-dept">{SCOPE_TYPE_LABELS.DEPARTMENT}</Label>
+                    </div>
+                    <div>
+                      <RadioGroupItem value="CUSTOM" id="scope-custom" />
+                      <Label htmlFor="scope-custom">{SCOPE_TYPE_LABELS.CUSTOM}</Label>
+                    </div>
+                  </RadioGroup>
+                </div>
+
+                {scopeType === 'DEPARTMENT' && (
+                  <div>
+                    <Label>Department</Label>
+                    <Select
+                      value={selectedDepartment}
+                      onValueChange={setSelectedDepartment}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a Department" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {departments.length === 0 && (
+                          <SelectItem value="empty" disabled>
+                            No departments found
+                          </SelectItem>
+                        )}
+                        {departments.map((dept) => (
+                          <SelectItem key={dept.department_name} value={dept.department_name}>
+                            {dept.department_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                {scopeType === 'CUSTOM' && (
+                  <div>
+                    <Label>Select Employees</Label>
+                    {employees.length === 0 ? (
+                      <p>No active employees found.</p>
+                    ) : (
+                      <ul>
+                        {employees.map((emp) => (
+                          <li key={emp.employee_id}>
+                            <Checkbox
+                              id={`emp-${emp.employee_id}`}
+                              checked={selectedEmployees.includes(emp.employee_id)}
+                              onCheckedChange={(checked) => 
+                                handleEmployeeToggle(emp.employee_id, checked === true)
+                              }
+                            />
+                            <Label htmlFor={`emp-${emp.employee_id}`}>
+                              {emp.employee_code} - {emp.employee_name} ({emp.department})
+                            </Label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+
+                <div>
+                  <Button
+                    onClick={handlePreview}
+                    disabled={previewLoading || optionsLoading || generating}
+                  >
+                    {previewLoading ? 'Calculating...' : 'Run Calculation Preview'}
+                  </Button>
+                </div>
+              </fieldset>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Active Calculation Formulas</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul>
+                <li>
+                  <strong>Late Deduction:</strong> Late Hours × (Base Salary ÷ (30 × Working Hours))
+                </li>
+                <li>
+                  <strong>Absence Deduction:</strong> Absence Days × (Base Salary ÷ 30)
+                </li>
+                <li>
+                  <strong>Net Salary Equation:</strong> Base + Allowances - Absence Deductions - Late Deductions
+                </li>
+              </ul>
+              <p>Generated records will default to UNPAID status.</p>
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Calculation Preview</CardTitle>
+            <CardDescription>
+              {previewData ? (
+                <>
+                  <Badge variant="secondary">Total Records: {previewData.preview_list.length}</Badge>
+                  <Badge variant="outline">Validated</Badge>
+                </>
+              ) : (
+                <span>No preview data. Run calculation to see results.</span>
+              )}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {previewData && (
+              <div>
+                <div>
+                  <Input
+                    placeholder="Search Employee Code or Name"
+                    value={searchKeyword}
+                    onChange={handleSearchChange}
+                    disabled={generating}
+                  />
+                  <Button variant="outline" onClick={handleExportCSV} disabled={generating}>
+                    Export to CSV
+                  </Button>
+                </div>
+
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Employee Info</TableHead>
+                      <TableHead>Department</TableHead>
+                      <TableHead>Base Salary</TableHead>
+                      <TableHead>Allowances</TableHead>
+                      <TableHead>Absence (Days/Ded.)</TableHead>
+                      <TableHead>Late (Hrs/Ded.)</TableHead>
+                      <TableHead>Total Deductions</TableHead>
+                      <TableHead>Final Net Salary</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredPreviewList.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8}>
+                          No employees matched the search criteria.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredPreviewList.map((item) => (
+                        <TableRow key={item.employee_id}>
+                          <TableCell>
+                            <div>{item.employee_code}</div>
+                            <div>{item.employee_name}</div>
+                          </TableCell>
+                          <TableCell>{item.department}</TableCell>
+                          <TableCell>{item.base_salary}</TableCell>
+                          <TableCell>{item.allowances}</TableCell>
+                          <TableCell>
+                            {item.absence_days} / {item.absence_deductions}
+                          </TableCell>
+                          <TableCell>
+                            {item.late_hours} / {item.late_deductions}
+                          </TableCell>
+                          <TableCell>{item.total_deductions}</TableCell>
+                          <TableCell>{item.final_salary}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+
+                <div>
+                  <ul>
+                    <li>
+                      <strong>Total Base Salary:</strong> {previewData.total_base_salary}
+                    </li>
+                    <li>
+                      <strong>Total Allowances:</strong> {previewData.total_allowances}
+                    </li>
+                    <li>
+                      <strong>Total Deductions:</strong> {previewData.total_deductions}
+                    </li>
+                    <li>
+                      <strong>Total Expected Payout:</strong> {previewData.total_expected_payout}
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            )}
+            
+            {!previewData && !previewLoading && (
+              <div>
+                <p>Please configure the parameters above and run the preview calculation to see the payroll matrix.</p>
+              </div>
+            )}
+
+            {previewLoading && (
+              <div>
+                <p>Loading and calculating payroll data...</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+    </main>
+  )
+}

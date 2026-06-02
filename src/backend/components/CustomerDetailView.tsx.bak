@@ -1,0 +1,389 @@
+'use client'
+
+import React from 'react'
+import type {
+  CustomerStatus,
+  CustomerPaymentStatus,
+  OrderStatus,
+  OrderPaymentStatus,
+  PaymentMethod,
+  ReturnStatus,
+} from '@/backend/actions/CustomerDetail'
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import type { CustomerDetailState, CustomerDetailHandlers } from '@/backend/hooks/useCustomerDetail'
+
+const CUSTOMER_STATUS_LABELS: Record<CustomerStatus, string> = {
+  ACTIVE: 'Active',
+  INACTIVE: 'Inactive'
+}
+
+const CUSTOMER_PAYMENT_STATUS_LABELS: Record<CustomerPaymentStatus, string> = {
+  FULLY_PAID: 'Fully Paid',
+  PARTIALLY_PAID: 'Partially Paid',
+  UNPAID: 'Unpaid'
+}
+
+const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  DRAFT: 'Draft',
+  PENDING: 'Pending',
+  CONFIRMED: 'Confirmed',
+  IN_PRODUCTION: 'In Production',
+  READY: 'Ready',
+  DELIVERED: 'Delivered',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+  RETURNED: 'Returned'
+}
+
+const ORDER_PAYMENT_STATUS_LABELS: Record<OrderPaymentStatus, string> = {
+  UNPAID: 'Unpaid',
+  PARTIALLY_PAID: 'Partially Paid',
+  FULLY_PAID: 'Fully Paid'
+}
+
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: 'Cash',
+  BANK_TRANSFER: 'Bank Transfer',
+  CARD: 'Card',
+  CHEQUE: 'Cheque',
+  MOBILE_WALLET: 'Mobile Wallet',
+  OTHER: 'Other'
+}
+
+const RETURN_STATUS_LABELS: Record<ReturnStatus, string> = {
+  DRAFT: 'Draft',
+  PROCESSED: 'Processed',
+  CANCELLED: 'Cancelled'
+}
+
+interface Props {
+  state: CustomerDetailState
+  handlers: CustomerDetailHandlers
+}
+
+export const CustomerDetailView = ({ state, handlers }: Props) => {
+  if (!state.customerId) {
+    return (
+      <section>
+        <h2>Invalid Context</h2>
+        <p>No customer ID specified. Please access this page from the customer list.</p>
+      </section>
+    )
+  }
+
+  return (
+    <main>
+      {/* Command Toolbar */}
+      <section>
+        <Button 
+          onClick={handlers.handleRegisterPayment}
+          disabled={state.profileLoading}
+        >
+          Register Payment
+        </Button>
+        <Button 
+          variant="outline" 
+          onClick={handlers.handleEditCustomer}
+          disabled={state.profileLoading}
+        >
+          Edit Customer
+        </Button>
+      </section>
+
+      {/* Top Dashboard Grid */}
+      <section>
+        {state.profileLoading ? (
+          <div>Loading customer profile...</div>
+        ) : !state.profile ? (
+          <div>Failed to load customer profile.</div>
+        ) : (
+          <>
+            <Card>
+              <CardHeader>
+                <CardTitle>Customer Profile</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div>
+                  <strong>Code:</strong> {state.profile.customerCode}
+                </div>
+                <div>
+                  <strong>Name:</strong> {state.profile.name}
+                </div>
+                <div>
+                  <strong>Phone:</strong> {state.profile.phone || '-'}
+                </div>
+                <div>
+                  <strong>Email:</strong> {state.profile.email || '-'}
+                </div>
+                <div>
+                  <strong>Address:</strong> {state.profile.address || '-'}
+                </div>
+                <div>
+                  <strong>Category:</strong> {state.profile.category || '-'}
+                </div>
+                <div>
+                  <strong>Registered On:</strong> {handlers.formatDate(state.profile.registrationDate)}
+                </div>
+                <div>
+                  <strong>Status:</strong> <Badge>{CUSTOMER_STATUS_LABELS[state.profile.status]}</Badge>
+                </div>
+                <div>
+                  <strong>Notes:</strong> {state.profile.notes || '-'}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Financial Summary</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div>
+                  <strong>Total Purchased Quantity:</strong> {state.profile.totalPurchasedQuantity.toFixed(3)}
+                </div>
+                <div>
+                  <strong>Total Sales Value:</strong> {state.profile.totalSalesValue.toFixed(2)}
+                </div>
+                <div>
+                  <strong>Total Paid:</strong> {state.profile.totalPaid.toFixed(2)}
+                </div>
+                <div>
+                  <strong>Remaining Balance:</strong> {state.profile.remainingBalance.toFixed(2)}
+                </div>
+                <div>
+                  <strong>Payment Status:</strong> <Badge>{CUSTOMER_PAYMENT_STATUS_LABELS[state.profile.paymentStatus]}</Badge>
+                </div>
+              </CardContent>
+            </Card>
+
+            {state.aging && (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Debt Aging</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div>
+                    <strong>Current:</strong> {state.aging.notOverdue.toFixed(2)}
+                  </div>
+                  <div>
+                    <strong>1-30 Days:</strong> {state.aging.overdue1To30.toFixed(2)}
+                  </div>
+                  <div>
+                    <strong>31-60 Days:</strong> {state.aging.overdue31To60.toFixed(2)}
+                  </div>
+                  <div>
+                    <strong>60+ Days:</strong> {state.aging.overdue60Plus.toFixed(2)}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* Relational Data Matrices */}
+      <section>
+        <Tabs value={state.activeTab} onValueChange={handlers.setActiveTab}>
+          <TabsList>
+            <TabsTrigger value="orders">Order Lifecycle</TabsTrigger>
+            <TabsTrigger value="payments">Payment Ledger</TabsTrigger>
+            <TabsTrigger value="returns">Return History</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="orders">
+            <div>
+              <Select 
+                value={state.orderFilter} 
+                onValueChange={(val: 'OPEN' | 'ALL') => handlers.setOrderFilter(val)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="OPEN">Open Orders</SelectItem>
+                  <SelectItem value="ALL">All Orders</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {state.ordersLoading ? (
+              <div>Loading orders...</div>
+            ) : state.ordersData.length === 0 ? (
+              <div>No orders found.</div>
+            ) : (
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Order Code</TableHead>
+                      <TableHead>Order Date</TableHead>
+                      <TableHead>Delivery Date</TableHead>
+                      <TableHead>Total Amount</TableHead>
+                      <TableHead>Paid Amount</TableHead>
+                      <TableHead>Remaining Amount</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Payment Status</TableHead>
+                      <TableHead>Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {state.ordersData.map(order => (
+                      <TableRow key={order.id}>
+                        <TableCell>{order.orderCode}</TableCell>
+                        <TableCell>{handlers.formatDate(order.orderDate)}</TableCell>
+                        <TableCell>{handlers.formatDate(order.deliveryDate)}</TableCell>
+                        <TableCell>{order.totalAmount.toFixed(2)}</TableCell>
+                        <TableCell>{order.paidAmount.toFixed(2)}</TableCell>
+                        <TableCell>{order.remainingAmount.toFixed(2)}</TableCell>
+                        <TableCell>{ORDER_STATUS_LABELS[order.status]}</TableCell>
+                        <TableCell>{ORDER_PAYMENT_STATUS_LABELS[order.paymentStatus]}</TableCell>
+                        <TableCell>
+                          <Button variant="ghost" size="sm" onClick={() => handlers.handleViewOrderDetail(order.id)}>
+                            View Detail
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div>
+                  <Button disabled={state.orderPage <= 1} onClick={() => handlers.setOrderPage(p => p - 1)}>Prev</Button>
+                  <span>Page {state.orderPage} of {Math.ceil(state.ordersTotal / state.ordersPageSize) || 1}</span>
+                  <Button disabled={state.orderPage * state.ordersPageSize >= state.ordersTotal} onClick={() => handlers.setOrderPage(p => p + 1)}>Next</Button>
+                </div>
+              </>
+            )}
+          </TabsContent>
+
+          <TabsContent value="payments">
+            <div>
+              <Input 
+                type="date" 
+                value={state.paymentStartDate} 
+                onChange={(e) => handlers.setPaymentStartDate(e.target.value)} 
+                placeholder="Start Date" 
+              />
+              <Input 
+                type="date" 
+                value={state.paymentEndDate} 
+                onChange={(e) => handlers.setPaymentEndDate(e.target.value)} 
+                placeholder="End Date" 
+              />
+            </div>
+            
+            {state.paymentsLoading ? (
+              <div>Loading payments...</div>
+            ) : state.paymentsData.length === 0 ? (
+              <div>No payments found.</div>
+            ) : (
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Payment Code</TableHead>
+                      <TableHead>Payment Date</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Allocated</TableHead>
+                      <TableHead>Unallocated</TableHead>
+                      <TableHead>Method</TableHead>
+                      <TableHead>Reference ID</TableHead>
+                      <TableHead>Notes</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {state.paymentsData.map(payment => (
+                      <TableRow key={payment.id}>
+                        <TableCell>{payment.paymentCode}</TableCell>
+                        <TableCell>{handlers.formatDate(payment.paymentDate)}</TableCell>
+                        <TableCell>{payment.amount.toFixed(2)}</TableCell>
+                        <TableCell>{payment.allocatedAmount.toFixed(2)}</TableCell>
+                        <TableCell>{payment.unallocatedAmount.toFixed(2)}</TableCell>
+                        <TableCell>{PAYMENT_METHOD_LABELS[payment.paymentMethod]}</TableCell>
+                        <TableCell>{payment.reference || '-'}</TableCell>
+                        <TableCell>{payment.notes || '-'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div>
+                  <Button disabled={state.paymentPage <= 1} onClick={() => handlers.setPaymentPage(p => p - 1)}>Prev</Button>
+                  <span>Page {state.paymentPage} of {Math.ceil(state.paymentsTotal / state.paymentsPageSize) || 1}</span>
+                  <Button disabled={state.paymentPage * state.paymentsPageSize >= state.paymentsTotal} onClick={() => handlers.setPaymentPage(p => p + 1)}>Next</Button>
+                </div>
+              </>
+            )}
+          </TabsContent>
+
+          <TabsContent value="returns">
+            <div>
+              <Select 
+                value={state.returnStatusFilter} 
+                onValueChange={(val: ReturnStatus | 'ALL') => handlers.setReturnStatusFilter(val)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Filter by status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Status</SelectItem>
+                  <SelectItem value="DRAFT">{RETURN_STATUS_LABELS['DRAFT']}</SelectItem>
+                  <SelectItem value="PROCESSED">{RETURN_STATUS_LABELS['PROCESSED']}</SelectItem>
+                  <SelectItem value="CANCELLED">{RETURN_STATUS_LABELS['CANCELLED']}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            {state.returnsLoading ? (
+              <div>Loading returns...</div>
+            ) : state.returnsData.length === 0 ? (
+              <div>No returns found.</div>
+            ) : (
+              <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Return Code</TableHead>
+                      <TableHead>Return Date</TableHead>
+                      <TableHead>Linked Order</TableHead>
+                      <TableHead>Financial Impact</TableHead>
+                      <TableHead>Reason</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {state.returnsData.map(ret => (
+                      <TableRow key={ret.id}>
+                        <TableCell>{ret.returnCode}</TableCell>
+                        <TableCell>{handlers.formatDate(ret.returnDate)}</TableCell>
+                        <TableCell>{ret.orderCode || '-'}</TableCell>
+                        <TableCell>{ret.financialImpact.toFixed(2)}</TableCell>
+                        <TableCell>{ret.reason}</TableCell>
+                        <TableCell>{RETURN_STATUS_LABELS[ret.status]}</TableCell>
+                        <TableCell>
+                          <Button variant="ghost" size="sm" onClick={() => handlers.handleViewReturnDetail(ret.id)}>
+                            View Detail
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <div>
+                  <Button disabled={state.returnPage <= 1} onClick={() => handlers.setReturnPage(p => p - 1)}>Prev</Button>
+                  <span>Page {state.returnPage} of {Math.ceil(state.returnsTotal / state.returnsPageSize) || 1}</span>
+                  <Button disabled={state.returnPage * state.returnsPageSize >= state.returnsTotal} onClick={() => handlers.setReturnPage(p => p + 1)}>Next</Button>
+                </div>
+              </>
+            )}
+          </TabsContent>
+        </Tabs>
+      </section>
+    </main>
+  )
+}

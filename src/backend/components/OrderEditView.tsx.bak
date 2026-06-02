@@ -1,0 +1,325 @@
+'use client'
+import React from 'react'
+import { Input } from "@/components/ui/input"
+import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import type { OrderEditState, OrderEditHandlers } from '@/backend/hooks/useOrderEdit'
+
+interface Props {
+  state: OrderEditState
+  handlers: OrderEditHandlers
+}
+
+export const OrderEditView = ({ state, handlers }: Props) => {
+  const { 
+    loading, 
+    saving, 
+    orderData, 
+    customers, 
+    products, 
+    formState, 
+    isEditable, 
+    selectedCustomer, 
+    financialTotals,
+    orderStatusLabels,
+    paymentStatusLabels
+  } = state;
+
+  const {
+    handleFormChange,
+    handleItemChange,
+    handleAddItem,
+    handleRemoveItem,
+    handleSave,
+    handleCancel
+  } = handlers;
+
+  if (loading) {
+    return <div>Loading order data...</div>;
+  }
+
+  if (!orderData || !formState) {
+    return <div>Order data could not be loaded.</div>;
+  }
+
+  return (
+    <main>
+      {/* Read-Only Notice Banner */}
+      {!isEditable && (
+        <section>
+          <div>
+            Warning: This order is currently in <strong>{orderStatusLabels[orderData.status]}</strong> status. 
+            It is locked for editing and presented in read-only mode.
+          </div>
+        </section>
+      )}
+
+      {/* Page Header Area */}
+      <header>
+        <div>
+          <h2>Edit Sales Order: {orderData.order_code}</h2>
+          <div>
+            <Badge variant="outline">{orderStatusLabels[orderData.status]}</Badge>
+            <Badge variant="outline">{paymentStatusLabels[orderData.payment_status]}</Badge>
+          </div>
+        </div>
+        <div>
+          <Button variant="secondary" onClick={handleCancel}>Cancel</Button>
+          <Button variant="default" onClick={handleSave} disabled={!isEditable || saving}>
+            Save Changes
+          </Button>
+        </div>
+      </header>
+
+      {/* Module A: Order Information & Customer Context */}
+      <section>
+        <header>
+          <h3>Order Information</h3>
+        </header>
+        <div>
+          <div>
+            <label>Customer</label>
+            <Select 
+              value={formState.customer_id} 
+              onValueChange={(val) => handleFormChange('customer_id', val)}
+              disabled={!isEditable}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select Customer" />
+              </SelectTrigger>
+              <SelectContent>
+                {customers.map(c => (
+                  <SelectItem key={c.customer_id} value={c.customer_id}>
+                    {c.customer_code} - {c.customer_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          
+          <div>
+            <label>Customer Quick Info</label>
+            <div>
+              <span>Outstanding Balance: {selectedCustomer?.remaining_balance ?? '-'}</span>
+              <br />
+              <span>Category: {selectedCustomer?.category ?? 'N/A'}</span>
+            </div>
+          </div>
+
+          <div>
+            <label>Order Date</label>
+            <Input 
+              type="date" 
+              value={formState.order_date} 
+              onChange={(e) => handleFormChange('order_date', e.target.value)} 
+              disabled={!isEditable} 
+            />
+          </div>
+
+          <div>
+            <label>Delivery Date</label>
+            <Input 
+              type="date" 
+              value={formState.delivery_date || ''} 
+              onChange={(e) => handleFormChange('delivery_date', e.target.value)} 
+              disabled={!isEditable} 
+            />
+          </div>
+
+          <div>
+            <label>Invoice Number</label>
+            <Input 
+              type="text" 
+              placeholder="Optional invoice number"
+              value={formState.invoice_number || ''} 
+              onChange={(e) => handleFormChange('invoice_number', e.target.value)} 
+              disabled={!isEditable} 
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Module B: Line Items Matrix */}
+      <section>
+        <header>
+          <h3>Order Items</h3>
+        </header>
+        <div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Product</TableHead>
+                <TableHead>Stock</TableHead>
+                <TableHead>Quantity</TableHead>
+                <TableHead>Unit Price</TableHead>
+                <TableHead>Discount</TableHead>
+                <TableHead>Tax</TableHead>
+                <TableHead>Line Total</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {formState.items.map((item, index) => {
+                const selectedProduct = products.find(p => p.product_id === item.product_id);
+                const lineTotal = (item.quantity * item.unit_price) - item.discount_amount + item.tax_amount;
+
+                return (
+                  <TableRow key={index}>
+                    <TableCell>
+                      <Select 
+                        value={item.product_id} 
+                        onValueChange={(val) => handleItemChange(index, 'product_id', val)}
+                        disabled={!isEditable}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select Product" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {products.map(p => (
+                            <SelectItem key={p.product_id} value={p.product_id}>
+                              {p.product_code} - {p.product_name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                    <TableCell>
+                      {selectedProduct ? selectedProduct.stock_quantity : '-'}
+                    </TableCell>
+                    <TableCell>
+                      <Input 
+                        type="number" 
+                        min="1"
+                        value={item.quantity} 
+                        onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
+                        disabled={!isEditable}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input 
+                        type="number" 
+                        min="0"
+                        step="0.01"
+                        value={item.unit_price} 
+                        onChange={(e) => handleItemChange(index, 'unit_price', e.target.value)}
+                        disabled={!isEditable}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input 
+                        type="number" 
+                        min="0"
+                        step="0.01"
+                        value={item.discount_amount} 
+                        onChange={(e) => handleItemChange(index, 'discount_amount', e.target.value)}
+                        disabled={!isEditable}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input 
+                        type="number" 
+                        min="0"
+                        step="0.01"
+                        value={item.tax_amount} 
+                        onChange={(e) => handleItemChange(index, 'tax_amount', e.target.value)}
+                        disabled={!isEditable}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      {lineTotal.toFixed(2)}
+                    </TableCell>
+                    <TableCell>
+                      <Button 
+                        variant="destructive" 
+                        size="sm" 
+                        onClick={() => handleRemoveItem(index)}
+                        disabled={!isEditable}
+                      >
+                        Remove
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+              {formState.items.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8}>
+                    No items added.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+          
+          <div>
+            <Button variant="outline" onClick={handleAddItem} disabled={!isEditable}>
+              Add Product Row
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* Module C: Summary, Financials & Notes */}
+      <section>
+        <div>
+          {/* Notes Column */}
+          <div>
+            <div>
+              <label>Order Notes (Customer Facing)</label>
+              <Textarea 
+                placeholder="Terms or delivery instructions..."
+                value={formState.notes || ''}
+                onChange={(e) => handleFormChange('notes', e.target.value)}
+                disabled={!isEditable}
+              />
+            </div>
+            <div>
+              <label>Internal Memo</label>
+              <Textarea 
+                placeholder="Factory operational notes..."
+                value={formState.internal_memo || ''}
+                onChange={(e) => handleFormChange('internal_memo', e.target.value)}
+                disabled={!isEditable}
+              />
+            </div>
+          </div>
+
+          {/* Financials Column */}
+          <div>
+            <h3>Financial Summary</h3>
+            <ul>
+              <li>
+                <span>Subtotal Amount:</span>
+                <span>{financialTotals.subtotal.toFixed(2)}</span>
+              </li>
+              <li>
+                <span>Total Discount:</span>
+                <span>{financialTotals.discount.toFixed(2)}</span>
+              </li>
+              <li>
+                <span>Total Tax:</span>
+                <span>{financialTotals.tax.toFixed(2)}</span>
+              </li>
+              <hr />
+              <li>
+                <strong>Grand Total:</strong>
+                <strong>{financialTotals.grandTotal.toFixed(2)}</strong>
+              </li>
+              <li>
+                <span>Paid Amount:</span>
+                <span>{financialTotals.paid.toFixed(2)}</span>
+              </li>
+              <li>
+                <strong>Remaining Balance:</strong>
+                <strong>{financialTotals.remaining.toFixed(2)}</strong>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,394 @@
+'use client'
+import React from 'react'
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/components/ui/toggle-group";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Badge } from "@/components/ui/badge";
+import type { SupplierListState, SupplierListHandlers } from '@/backend/hooks/useSupplierList'
+import type { SupplierStatus, SupplierBalanceFilter } from '@/backend/actions/SupplierList';
+
+interface Props {
+  state: SupplierListState
+  handlers: SupplierListHandlers
+}
+
+export const SupplierListView = ({ state, handlers }: Props) => {
+  const totalPages = Math.ceil(state.total / state.pageSize);
+
+  return (
+    <main>
+      <header>
+        <div>
+          <h1>Supplier Management</h1>
+          <span>Last Data Sync: {new Date().toLocaleString('en-US')}</span>
+        </div>
+        <div>
+          <Button variant="secondary" onClick={handlers.handleExport}>
+            Export
+          </Button>
+          <Button onClick={handlers.navigateToAdd}>
+            Add New Supplier
+          </Button>
+        </div>
+      </header>
+
+      {/* Analytics Ribbon */}
+      <section>
+        {state.isAnalyticsLoading ? (
+          <p>Loading analytics...</p>
+        ) : state.analytics ? (
+          <div>
+            <Card>
+              <CardHeader>
+                <CardTitle>Total Active Suppliers</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {state.analytics.supplier_total_active}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Total Outstanding Balance</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {state.analytics.supplier_total_balance.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Suppliers with Debt</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {state.analytics.supplier_debt_count}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>Avg Delivery Reliability</CardTitle>
+              </CardHeader>
+              <CardContent>
+                {state.analytics.supplier_avg_reliability}%
+              </CardContent>
+            </Card>
+          </div>
+        ) : (
+          <p>No summary data available.</p>
+        )}
+      </section>
+
+      {/* Data Control Console */}
+      <section>
+        <fieldset>
+          <legend>Search and Filters</legend>
+          <Input 
+            placeholder="Search code, name, phone..." 
+            value={state.localSearch}
+            onChange={handlers.handleSearchChange}
+            onCompositionStart={handlers.handleCompositionStart}
+            onCompositionEnd={handlers.handleCompositionEnd}
+          />
+          
+          <Select 
+            value={state.filters.status} 
+            onValueChange={(val) => handlers.handleFilterChange('status', val as SupplierStatus | 'ALL')}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Status</SelectItem>
+              <SelectItem value="ACTIVE">{state.statusLabels.ACTIVE}</SelectItem>
+              <SelectItem value="INACTIVE">{state.statusLabels.INACTIVE}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <ToggleGroup 
+            type="single" 
+            value={state.filters.balanceFilter} 
+            onValueChange={(val) => {
+              if (val) handlers.handleFilterChange('balanceFilter', val as SupplierBalanceFilter);
+            }}
+          >
+            <ToggleGroupItem value="ALL">{state.balanceFilterLabels.ALL}</ToggleGroupItem>
+            <ToggleGroupItem value="HAS_BALANCE">{state.balanceFilterLabels.HAS_BALANCE}</ToggleGroupItem>
+            <ToggleGroupItem value="CLEARED">{state.balanceFilterLabels.CLEARED}</ToggleGroupItem>
+          </ToggleGroup>
+
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline">Material Types ({state.filters.materialTypes.length})</Button>
+            </PopoverTrigger>
+            <PopoverContent>
+              {state.materialTypeOptions.length > 0 ? (
+                state.materialTypeOptions.map(type => (
+                  <div key={type}>
+                    <Checkbox
+                      id={`type-${type}`}
+                      checked={state.filters.materialTypes.includes(type)}
+                      onCheckedChange={(checked) => {
+                        const newTypes = checked
+                          ? [...state.filters.materialTypes, type]
+                          : state.filters.materialTypes.filter(t => t !== type);
+                        handlers.handleFilterChange('materialTypes', newTypes);
+                      }}
+                    />
+                    <Label htmlFor={`type-${type}`}>{type}</Label>
+                  </div>
+                ))
+              ) : (
+                <p>No material types found</p>
+              )}
+            </PopoverContent>
+          </Popover>
+
+          <Button variant="ghost" onClick={handlers.handleClearFilters}>
+            Clear Filters
+          </Button>
+        </fieldset>
+
+        <fieldset>
+          <legend>View Configuration</legend>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline">Columns</Button>
+            </PopoverTrigger>
+            <PopoverContent>
+              {Object.keys(state.columnVisibility).map(col => (
+                <div key={col}>
+                  <Checkbox 
+                    id={`col-${col}`}
+                    checked={state.columnVisibility[col]} 
+                    onCheckedChange={(c) => handlers.handleColumnVisibilityChange(col, !!c)} 
+                  />
+                  <Label htmlFor={`col-${col}`}>{col.charAt(0).toUpperCase() + col.slice(1)}</Label>
+                </div>
+              ))}
+            </PopoverContent>
+          </Popover>
+
+          <div>
+            <Label htmlFor="density-toggle">Compact View</Label>
+            <Checkbox 
+              id="density-toggle" 
+              checked={state.compactView} 
+              onCheckedChange={(c) => handlers.setCompactView(!!c)} 
+            />
+          </div>
+        </fieldset>
+      </section>
+
+      {/* Main Data Matrix */}
+      <section>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {state.columnVisibility.code && (
+                <TableHead onClick={() => handlers.handleSortChange('supplierCode')}>
+                  Code {state.sort.sortBy === 'supplierCode' ? (state.sort.sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </TableHead>
+              )}
+              {state.columnVisibility.profile && (
+                <TableHead onClick={() => handlers.handleSortChange('name')}>
+                  Profile {state.sort.sortBy === 'name' ? (state.sort.sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </TableHead>
+              )}
+              {state.columnVisibility.materials && <TableHead>Material Types</TableHead>}
+              {state.columnVisibility.terms && <TableHead>Payment Terms</TableHead>}
+              {state.columnVisibility.performance && <TableHead>Performance</TableHead>}
+              {state.columnVisibility.balance && (
+                <TableHead onClick={() => handlers.handleSortChange('outstandingBalance')}>
+                  Balance {state.sort.sortBy === 'outstandingBalance' ? (state.sort.sortOrder === 'asc' ? '↑' : '↓') : ''}
+                </TableHead>
+              )}
+              {state.columnVisibility.status && <TableHead>Status</TableHead>}
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {state.isLoading ? (
+              <TableRow>
+                <TableCell colSpan={8}>Loading data...</TableCell>
+              </TableRow>
+            ) : state.list.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8}>No suppliers found based on current criteria.</TableCell>
+              </TableRow>
+            ) : (
+              state.list.map((supplier) => (
+                <TableRow key={supplier.supplier_id}>
+                  {state.columnVisibility.code && (
+                    <TableCell>{supplier.supplier_code}</TableCell>
+                  )}
+                  {state.columnVisibility.profile && (
+                    <TableCell>
+                      <div>
+                        <span>{supplier.supplier_name}</span>
+                        {supplier.supplier_phone && <span>{supplier.supplier_phone}</span>}
+                        {supplier.supplier_email && <span>{supplier.supplier_email}</span>}
+                      </div>
+                    </TableCell>
+                  )}
+                  {state.columnVisibility.materials && (
+                    <TableCell>
+                      {supplier.supplier_material_types.length > 0 
+                        ? supplier.supplier_material_types.map(mt => <Badge key={mt}>{mt}</Badge>)
+                        : '-'
+                      }
+                    </TableCell>
+                  )}
+                  {state.columnVisibility.terms && (
+                    <TableCell>
+                      {supplier.supplier_payment_terms ? (
+                        <span>
+                          {supplier.supplier_payment_terms.length > 30 
+                            ? `${supplier.supplier_payment_terms.substring(0, 30)}...` 
+                            : supplier.supplier_payment_terms}
+                        </span>
+                      ) : '-'}
+                    </TableCell>
+                  )}
+                  {state.columnVisibility.performance && (
+                    <TableCell>
+                      {supplier.supplier_performance_metrics ? (
+                        <div>
+                          <span>Rel: {supplier.supplier_performance_metrics.supplier_delivery_reliability ?? '-'}%</span>
+                          <span>Lead: {supplier.supplier_performance_metrics.supplier_average_lead_time_days ?? '-'}d</span>
+                        </div>
+                      ) : '-'}
+                    </TableCell>
+                  )}
+                  {state.columnVisibility.balance && (
+                    <TableCell>
+                      {supplier.supplier_outstanding_balance.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}
+                    </TableCell>
+                  )}
+                  {state.columnVisibility.status && (
+                    <TableCell>
+                      <Badge variant={supplier.supplier_status === 'ACTIVE' ? 'default' : 'secondary'}>
+                        {state.statusLabels[supplier.supplier_status]}
+                      </Badge>
+                    </TableCell>
+                  )}
+                  <TableCell>
+                    <div>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => handlers.navigateToDetail(supplier.supplier_id)}
+                      >
+                        View
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => handlers.navigateToEdit(supplier.supplier_id)}
+                      >
+                        Edit
+                      </Button>
+                      <Button 
+                        variant="outline" 
+                        size="sm"
+                        onClick={() => handlers.navigateToPurchase(supplier.supplier_id)}
+                      >
+                        Create Purchase
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </section>
+
+      {/* Pagination Footer */}
+      <footer>
+        {state.total > 0 && (
+          <nav aria-label="Pagination">
+            <span>
+              Showing {(state.page - 1) * state.pageSize + 1} - {Math.min(state.page * state.pageSize, state.total)} of {state.total} Suppliers
+            </span>
+            <div>
+              <Button 
+                disabled={state.page <= 1} 
+                onClick={() => handlers.setPage(1)} 
+                variant="outline"
+              >
+                First
+              </Button>
+              <Button 
+                disabled={state.page <= 1} 
+                onClick={() => handlers.setPage(state.page - 1)} 
+                variant="outline"
+              >
+                Previous
+              </Button>
+              <span> Page {state.page} of {totalPages} </span>
+              <Button 
+                disabled={state.page >= totalPages} 
+                onClick={() => handlers.setPage(state.page + 1)} 
+                variant="outline"
+              >
+                Next
+              </Button>
+              <Button 
+                disabled={state.page >= totalPages} 
+                onClick={() => handlers.setPage(totalPages)} 
+                variant="outline"
+              >
+                Last
+              </Button>
+            </div>
+            <div>
+              <Label>Rows per page</Label>
+              <Select 
+                value={state.pageSize.toString()} 
+                onValueChange={(v) => handlers.setPageSize(Number(v))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="20">20</SelectItem>
+                  <SelectItem value="50">50</SelectItem>
+                  <SelectItem value="100">100</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </nav>
+        )}
+      </footer>
+    </main>
+  );
+}

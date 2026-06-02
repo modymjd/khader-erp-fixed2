@@ -1,0 +1,138 @@
+'use client'
+
+import React from 'react'
+import { Eye, EyeOff, Globe } from 'lucide-react'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import type { BackendLoginState, BackendLoginHandlers } from '@/backend/hooks/useBackendLogin'
+import type { ManagementRole } from '@/backend/actions/BackendLogin'
+
+interface Props {
+  state: BackendLoginState
+  handlers: BackendLoginHandlers
+}
+
+export const BackendLoginView = ({ state, handlers }: Props) => {
+  const { text, formFields, isLoading, requires2FA, showPassword, language, ROLE_LABELS } = state
+  const { 
+    handleSubmit, 
+    handleLanguageToggle, 
+    handleFormFieldChange, 
+    togglePasswordVisibility, 
+    navigateToReset, 
+    navigateToRegister 
+  } = handlers
+
+  return (
+    <main>
+      <form onSubmit={handleSubmit}>
+        <header>
+          <Button type="button" variant="ghost" size="icon" onClick={handleLanguageToggle}>
+            <Globe />
+          </Button>
+          <span>{language === 'en' ? 'AR' : 'EN'}</span>
+          <h1>{text.title}</h1>
+          <h2>{text.subtitle}</h2>
+        </header>
+
+        <section>
+          <fieldset>
+            <legend>{text.roleAuth}</legend>
+            <Select
+              value={formFields.user_role}
+              onValueChange={(val: ManagementRole) => handleFormFieldChange('user_role', val)}
+              disabled={isLoading || requires2FA}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder={text.selectRole} />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.entries(ROLE_LABELS) as [ManagementRole, string][]).map(([key, label]) => (
+                  <SelectItem key={key} value={key}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </fieldset>
+
+          <fieldset>
+            <legend>Credentials</legend>
+            <label>
+              {text.account}
+              <Input
+                type="text"
+                value={formFields.user_account}
+                onChange={e => handleFormFieldChange('user_account', e.target.value)}
+                disabled={isLoading || requires2FA}
+                required
+              />
+            </label>
+            <label>
+              {text.password}
+              <div>
+                <Input
+                  type={showPassword ? 'text' : 'password'}
+                  value={formFields.user_password}
+                  onChange={e => handleFormFieldChange('user_password', e.target.value)}
+                  disabled={isLoading || requires2FA}
+                  required
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={togglePasswordVisibility}
+                  disabled={isLoading || requires2FA}
+                >
+                  {showPassword ? <EyeOff /> : <Eye />}
+                </Button>
+              </div>
+            </label>
+            
+            {requires2FA && (
+              <label>
+                {text.code2FA}
+                <Input
+                  type="text"
+                  value={formFields.user_2faCode}
+                  onChange={e => handleFormFieldChange('user_2faCode', e.target.value)}
+                  disabled={isLoading}
+                  required
+                />
+              </label>
+            )}
+          </fieldset>
+        </section>
+
+        <footer>
+          <Button type="submit" disabled={isLoading || !formFields.user_account || !formFields.user_password}>
+            {isLoading ? text.authenticating : text.authenticate}
+          </Button>
+          
+          <nav>
+            <Button
+              type="button"
+              variant="link"
+              onClick={navigateToReset}
+              disabled={isLoading}
+            >
+              {text.forgotPassword}
+            </Button>
+            <Button
+              type="button"
+              variant="link"
+              onClick={navigateToRegister}
+              disabled={isLoading}
+            >
+              {text.register}
+            </Button>
+          </nav>
+          
+          <p>{text.notice}</p>
+        </footer>
+      </form>
+    </main>
+  )
+}

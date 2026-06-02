@@ -1,0 +1,365 @@
+'use client'
+import React from 'react'
+import { 
+  Button, 
+  Input, 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue, 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow, 
+  Badge, 
+  Dialog, 
+  DialogContent, 
+  DialogHeader, 
+  DialogTitle, 
+  DialogFooter,
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  Avatar,
+  AvatarFallback,
+  AvatarImage
+} from '@/backend/components/ui'
+import type { UserManagementState, UserManagementHandlers } from '@/backend/hooks/useUserManagement'
+import { toast } from "sonner"
+import type { ManagementUserRole, ManagementUserStatus } from '@/backend/actions/UserManagement'
+
+interface Props {
+  state: UserManagementState
+  handlers: UserManagementHandlers
+}
+
+export const UserManagementView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      {/* Header Actions */}
+      <header>
+        <Button variant="default" onClick={() => toast.info('Provision flow not yet implemented')}>
+          Provision New User
+        </Button>
+        <Button variant="outline" onClick={() => toast.info('Export functionality not yet implemented')}>
+          Export Directory
+        </Button>
+      </header>
+
+      {/* Top KPI Grid */}
+      <section>
+        {state.summaryLoading ? (
+          <div>Loading summary metrics...</div>
+        ) : !state.summary ? (
+          <div>Failed to load summary data.</div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', marginTop: '1rem', marginBottom: '2rem' }}>
+            <Card>
+              <CardHeader>
+                <CardTitle>Total Active Users</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div>{state.summary.total_active} Active</div>
+                <div>{state.summary.total_inactive} Inactive</div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Pending Approvals</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div>{state.summary.pending_approvals} Requests</div>
+                <Button 
+                  variant="link" 
+                  onClick={handlers.navigateToAccessRequests}
+                >
+                  View Pending Approvals
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Role Distribution</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul>
+                  {state.summary.role_distribution.map((item) => (
+                    <li key={item.role}>
+                      {state.ROLE_LABELS[item.role]}: {item.count}
+                    </li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Security Health</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div>Locked Accounts: {state.summary.locked_accounts}</div>
+                <div>2FA Disabled: {state.summary.two_factor_disabled}</div>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </section>
+
+      {/* Filters */}
+      <section style={{ display: 'flex', gap: '1rem', marginBottom: '1rem' }}>
+        <Input 
+          placeholder="Search by Account, Email or Name..." 
+          value={state.inputValue}
+          onChange={(e) => handlers.setInputValue(e.target.value)}
+        />
+        <Button onClick={handlers.handleSearchClick} variant="default">Search</Button>
+
+        <Select value={state.appliedRole || 'ALL'} onValueChange={handlers.handleRoleFilterChange}>
+          <SelectTrigger>
+            <SelectValue placeholder="All Roles" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All Roles</SelectItem>
+            {(Object.keys(state.ROLE_LABELS) as ManagementUserRole[]).map((r) => (
+              <SelectItem key={r} value={r}>{state.ROLE_LABELS[r]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={state.appliedStatus || 'ALL'} onValueChange={handlers.handleStatusFilterChange}>
+          <SelectTrigger>
+            <SelectValue placeholder="All Statuses" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ALL">All Statuses</SelectItem>
+            {(Object.keys(state.STATUS_LABELS) as ManagementUserStatus[]).map((s) => (
+              <SelectItem key={s} value={s}>{state.STATUS_LABELS[s]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Button onClick={handlers.handleClearFilters} variant="outline">Clear Filters</Button>
+      </section>
+
+      {/* Main Table */}
+      <section>
+        {state.listLoading ? (
+          <div>Loading users...</div>
+        ) : state.list.length === 0 ? (
+          <div>No users found.</div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>User Identity</TableHead>
+                <TableHead>System Role</TableHead>
+                <TableHead>Linked Employee</TableHead>
+                <TableHead>Security Posture</TableHead>
+                <TableHead>Account Status</TableHead>
+                <TableHead>Last Activity</TableHead>
+                <TableHead>Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {state.list.map((user) => (
+                <TableRow key={user.user_id}>
+                  <TableCell>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <Avatar>
+                        <AvatarImage src={user.avatar_url || undefined} />
+                        <AvatarFallback>{user.full_name.charAt(0).toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <span>{user.full_name}</span>
+                        <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>{user.email || user.account}</span>
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{state.ROLE_LABELS[user.role]}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    {user.employee_code ? (
+                      <span>{user.employee_code} - {user.employee_name}</span>
+                    ) : (
+                      <span>Unassigned</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <div>2FA: {user.two_factor_enabled ? 'Enabled' : 'Disabled'}</div>
+                    {user.locked_until || user.login_attempt_count > 3 ? (
+                      <div style={{ color: 'red', fontSize: '0.75rem' }}>Locked / High attempts</div>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="secondary">{state.STATUS_LABELS[user.status]}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div>{user.last_login_at ? new Date(user.last_login_at).toLocaleString() : 'Never'}</div>
+                    <div style={{ fontSize: '0.75rem', opacity: 0.7 }}>{user.last_login_ip || 'N/A'}</div>
+                  </TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost">Options</Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent>
+                        <DropdownMenuItem onClick={() => {
+                          handlers.setRoleDialogUser(user);
+                          handlers.setRoleDialogValue(user.role);
+                        }}>
+                          Change Role
+                        </DropdownMenuItem>
+                        
+                        <DropdownMenuItem onClick={() => {
+                          handlers.setStatusDialogUser(user);
+                          if (user.status === 'LOCKED') handlers.setStatusDialogTarget('ACTIVE');
+                          else if (user.status === 'ACTIVE') handlers.setStatusDialogTarget('INACTIVE');
+                          else handlers.setStatusDialogTarget('ACTIVE');
+                        }}>
+                          Toggle Activation
+                        </DropdownMenuItem>
+                        
+                        <DropdownMenuItem onClick={() => handlers.setPwdDialogUser(user)}>
+                          Force Password Change
+                        </DropdownMenuItem>
+                        
+                        <DropdownMenuItem onClick={() => handlers.navigateToAuditLogs(user.user_id)}>
+                          View Audit Logs
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </section>
+
+      {/* Pagination Footer */}
+      <footer style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginTop: '1rem' }}>
+        <Button 
+          variant="outline" 
+          disabled={state.page <= 1 || state.listLoading} 
+          onClick={() => handlers.handlePageChange(state.page - 1)}
+        >
+          Previous
+        </Button>
+        <span>Page {state.page} of {state.totalPages} (Total: {state.total})</span>
+        <Button 
+          variant="outline" 
+          disabled={state.page >= state.totalPages || state.listLoading} 
+          onClick={() => handlers.handlePageChange(state.page + 1)}
+        >
+          Next
+        </Button>
+        <Select value={String(state.pageSize)} onValueChange={handlers.handlePageSizeChange}>
+          <SelectTrigger style={{ width: '120px' }}>
+            <SelectValue placeholder="Rows per page" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="10">10 Rows</SelectItem>
+            <SelectItem value="20">20 Rows</SelectItem>
+            <SelectItem value="50">50 Rows</SelectItem>
+          </SelectContent>
+        </Select>
+      </footer>
+
+      {/* Modals */}
+      
+      {/* Role Modification Modal */}
+      <Dialog open={!!state.roleDialogUser} onOpenChange={(open) => !open && handlers.setRoleDialogUser(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change User Role</DialogTitle>
+          </DialogHeader>
+          {state.roleDialogUser && (
+            <div>
+              <p style={{ marginBottom: '1rem' }}>Target User: {state.roleDialogUser.full_name}</p>
+              <Select 
+                value={state.roleDialogValue} 
+                onValueChange={(v) => handlers.setRoleDialogValue(v as ManagementUserRole)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a role" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(state.ROLE_LABELS) as ManagementUserRole[]).map((r) => (
+                    <SelectItem key={r} value={r}>{state.ROLE_LABELS[r]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setRoleDialogUser(null)}>Cancel</Button>
+            <Button variant="default" onClick={handlers.submitRoleChange} disabled={!state.roleDialogValue || state.roleDialogValue === state.roleDialogUser?.role}>Confirm</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Status Toggle Modal */}
+      <Dialog open={!!state.statusDialogUser} onOpenChange={(open) => !open && handlers.setStatusDialogUser(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change User Status</DialogTitle>
+          </DialogHeader>
+          {state.statusDialogUser && (
+            <div>
+              <p>Target User: {state.statusDialogUser.full_name}</p>
+              <p style={{ marginBottom: '1rem' }}>Current Status: {state.STATUS_LABELS[state.statusDialogUser.status]}</p>
+              <Select 
+                value={state.statusDialogTarget} 
+                onValueChange={(v) => handlers.setStatusDialogTarget(v as ManagementUserStatus)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select target status" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(state.STATUS_LABELS) as ManagementUserStatus[]).map((s) => (
+                    <SelectItem key={s} value={s}>{state.STATUS_LABELS[s]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p style={{ marginTop: '1rem', fontSize: '0.875rem', opacity: 0.7 }}>Note: Modifying account status (e.g., locking or deactivating) may revoke active sessions immediately.</p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setStatusDialogUser(null)}>Cancel</Button>
+            <Button variant="default" onClick={handlers.submitStatusChange} disabled={!state.statusDialogTarget || state.statusDialogTarget === state.statusDialogUser?.status}>Confirm</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Force Password Change Modal */}
+      <Dialog open={!!state.pwdDialogUser} onOpenChange={(open) => !open && handlers.setPwdDialogUser(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Force Password Change</DialogTitle>
+          </DialogHeader>
+          {state.pwdDialogUser && (
+            <div>
+              <p>Are you sure you want to force {state.pwdDialogUser.full_name} to change their password on the next login?</p>
+              <p style={{ marginTop: '0.5rem', color: 'red' }}>Warning: This action will immediately revoke all of their active sessions and block access until the password is updated.</p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setPwdDialogUser(null)}>Cancel</Button>
+            <Button variant="default" onClick={handlers.submitPasswordChange}>Confirm Change</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

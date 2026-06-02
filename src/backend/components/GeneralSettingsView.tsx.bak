@@ -1,0 +1,294 @@
+'use client'
+
+import React from 'react'
+import type { SystemLanguage } from '@/backend/actions/GeneralSettings'
+import type { GeneralSettingsState, GeneralSettingsHandlers } from '@/backend/hooks/useGeneralSettings'
+
+interface Props {
+  state: GeneralSettingsState
+  handlers: GeneralSettingsHandlers
+}
+
+export const GeneralSettingsView = ({ state, handlers }: Props) => {
+  const { 
+    loading, 
+    saving, 
+    formData, 
+    calculatedWorkingHours,
+    languageLabels,
+    currencyOptions,
+    numberFormatOptions,
+    dateTimeFormatOptions
+  } = state
+
+  const {
+    handleFormChange,
+    handleLogoUpload,
+    handleRemoveLogo,
+    handleDiscard,
+    handleSave,
+    navigateToSecuritySettings
+  } = handlers
+
+  if (loading) {
+    return <div>Loading configuration...</div>
+  }
+
+  if (!formData) {
+    return <div>No configuration data found.</div>
+  }
+
+  return (
+    <article>
+      <header>
+        <div>
+          <h2>General Settings</h2>
+          <p>Manage factory profile, localization, operational schedules, and system thresholds.</p>
+        </div>
+        <div>
+          <button onClick={navigateToSecuritySettings}>Go to Security Settings</button>
+          <button disabled={saving} onClick={handleDiscard}>Discard Changes</button>
+          <button disabled={saving} onClick={handleSave}>
+            {saving ? 'Saving...' : 'Save Configuration'}
+          </button>
+        </div>
+      </header>
+
+      <main>
+        {/* Column 1: Identity & Localization */}
+        <section>
+          {/* Card A: Factory Profile */}
+          <div>
+            <h3>Company Information</h3>
+            <div>
+              <label>Logo</label>
+              {formData.factory_logo ? (
+                <div>
+                  <img src={formData.factory_logo} alt="Factory Logo" />
+                  <button onClick={handleRemoveLogo}>Remove</button>
+                </div>
+              ) : (
+                <div>
+                  <input type="file" accept="image/*" onChange={handleLogoUpload} />
+                </div>
+              )}
+            </div>
+            
+            <div>
+              <label>Factory Name</label>
+              <input 
+                type="text" 
+                value={formData.factory_name} 
+                onChange={(e) => handleFormChange('factory_name', e.target.value)} 
+                placeholder="Enter factory name"
+              />
+            </div>
+
+            <div>
+              <label>Official Phone Number</label>
+              <input 
+                type="tel" 
+                value={formData.factory_phone} 
+                onChange={(e) => handleFormChange('factory_phone', e.target.value)} 
+                placeholder="e.g. +1234567890"
+              />
+            </div>
+
+            <div>
+              <label>Contact Email Address</label>
+              <input 
+                type="email" 
+                value={formData.factory_email} 
+                onChange={(e) => handleFormChange('factory_email', e.target.value)} 
+                placeholder="contact@factory.com"
+              />
+            </div>
+
+            <div>
+              <label>Physical Address</label>
+              <textarea 
+                value={formData.factory_address} 
+                onChange={(e) => handleFormChange('factory_address', e.target.value)} 
+                placeholder="Full factory physical address"
+              />
+            </div>
+          </div>
+
+          {/* Card B: Localization & Regional Settings */}
+          <div>
+            <h3>Language & Formatting</h3>
+            <p>Settings define default behavior for admin portal, employee portal, and generated reports.</p>
+
+            <div>
+              <label>Default System Language</label>
+              <select 
+                value={formData.default_language} 
+                onChange={(e) => handleFormChange('default_language', e.target.value as SystemLanguage)}
+              >
+                <option value="en">{languageLabels.en}</option>
+                <option value="ar">{languageLabels.ar}</option>
+              </select>
+            </div>
+
+            <div>
+              <label>Base Currency</label>
+              <select 
+                value={formData.base_currency} 
+                onChange={(e) => handleFormChange('base_currency', e.target.value)}
+              >
+                {currencyOptions.map(currency => (
+                  <option key={currency} value={currency}>{currency}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label>Number Format System</label>
+              <select 
+                value={formData.number_format} 
+                onChange={(e) => handleFormChange('number_format', e.target.value)}
+              >
+                {numberFormatOptions.map(format => (
+                  <option key={format} value={format}>{format}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label>Date & Time Format</label>
+              <select 
+                value={formData.date_time_format} 
+                onChange={(e) => handleFormChange('date_time_format', e.target.value)}
+              >
+                {dateTimeFormatOptions.map(format => (
+                  <option key={format} value={format}>{format}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <h4>RTL / LTR Interface Preview Box</h4>
+              <p>Current Direction: {formData.default_language === 'ar' ? 'RTL (Right-to-Left)' : 'LTR (Left-to-Right)'}</p>
+              <div>
+                [Preview Interface reflecting {languageLabels[formData.default_language]} settings]
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Column 2: Operational Parameters */}
+        <section>
+          {/* Card C: Default Working Hours & Shift */}
+          <div>
+            <h3>Standard Shift Configuration</h3>
+            <div>
+              <strong>Warning:</strong> Changes to shift hours will only affect future attendance tracking and payroll generation. Posted historical records remain unchanged.
+            </div>
+
+            <div>
+              <label>Default Shift Name</label>
+              <input 
+                type="text" 
+                value={formData.shift_name} 
+                onChange={(e) => handleFormChange('shift_name', e.target.value)} 
+                placeholder="e.g. Standard Day Shift"
+              />
+            </div>
+
+            <div>
+              <label>Shift Code</label>
+              <input 
+                type="text" 
+                value={formData.shift_code} 
+                onChange={(e) => handleFormChange('shift_code', e.target.value)} 
+                placeholder="e.g. DS-01"
+              />
+            </div>
+
+            <div>
+              <label>Shift Start Time</label>
+              <input 
+                type="time" 
+                value={formData.shift_start_time} 
+                onChange={(e) => handleFormChange('shift_start_time', e.target.value)} 
+              />
+            </div>
+
+            <div>
+              <label>Shift End Time</label>
+              <input 
+                type="time" 
+                value={formData.shift_end_time} 
+                onChange={(e) => handleFormChange('shift_end_time', e.target.value)} 
+              />
+            </div>
+
+            <div>
+              <label>Late Grace Period (Minutes)</label>
+              <input 
+                type="number" 
+                min={0}
+                value={formData.shift_late_grace_period} 
+                onChange={(e) => handleFormChange('shift_late_grace_period', Number(e.target.value))} 
+              />
+            </div>
+
+            <div>
+              <label>Early Leave Allowance (Minutes)</label>
+              <input 
+                type="number" 
+                min={0}
+                value={formData.shift_early_leave_allowance} 
+                onChange={(e) => handleFormChange('shift_early_leave_allowance', Number(e.target.value))} 
+              />
+            </div>
+
+            <div>
+              <label>Total Standard Working Hours</label>
+              <input 
+                type="number" 
+                readOnly 
+                value={calculatedWorkingHours} 
+                disabled
+              />
+            </div>
+          </div>
+
+          {/* Card D: System Default Thresholds */}
+          <div>
+            <h3>Inventory Alerts</h3>
+            <p>These global defaults are applied when individual materials or products do not have specific thresholds defined.</p>
+
+            <div>
+              <label>Default Low-Stock Threshold (Raw Materials)</label>
+              <div>
+                <input 
+                  type="number" 
+                  min={0}
+                  step={0.001}
+                  value={formData.default_low_stock_raw_material} 
+                  onChange={(e) => handleFormChange('default_low_stock_raw_material', Number(e.target.value))} 
+                />
+                <span>Units</span>
+              </div>
+            </div>
+
+            <div>
+              <label>Default Low-Stock Threshold (Final Products)</label>
+              <div>
+                <input 
+                  type="number" 
+                  min={0}
+                  step={0.001}
+                  value={formData.default_low_stock_final_product} 
+                  onChange={(e) => handleFormChange('default_low_stock_final_product', Number(e.target.value))} 
+                />
+                <span>Units</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </article>
+  )
+}

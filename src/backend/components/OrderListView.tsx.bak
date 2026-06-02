@@ -1,0 +1,360 @@
+'use client'
+
+import React from 'react';
+import type { OrderStatus, OrderPaymentStatus } from '@/backend/actions/OrderList';
+import {
+  Button,
+  Input,
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  Checkbox,
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Badge
+} from '@/backend/components/ui';
+import type { OrderListState, OrderListHandlers } from '@/backend/hooks/useOrderList';
+
+interface Props {
+  state: OrderListState;
+  handlers: OrderListHandlers;
+}
+
+export const OrderListView = ({ state, handlers }: Props) => {
+  const {
+    filters,
+    customers,
+    data,
+    totalCount,
+    metrics,
+    isLoading,
+    page,
+    pageSize,
+    sortBy,
+    sortOrder,
+    selectedIds,
+    isPrintDialogOpen,
+    printSnapshots,
+    isPrinting,
+    totalPages,
+    ORDER_STATUS_LABELS,
+    PAYMENT_STATUS_LABELS
+  } = state;
+
+  return (
+    <div>
+      {/* 1. Page Header */}
+      <header>
+        <h1>Sales Orders</h1>
+        <div>
+          <Button onClick={handlers.onNavigateToCreate}>+ Create Order</Button>
+          <Button variant="outline">Export Data</Button>
+        </div>
+      </header>
+
+      {/* 2. Filter Matrix */}
+      <section>
+        <div>
+          <label>Keyword Search</label>
+          <Input
+            value={filters.keyword}
+            onChange={(e) => handlers.onFilterChange('keyword', e.target.value)}
+            placeholder="Order ID / Customer..."
+          />
+        </div>
+        
+        <div>
+          <label>Customer</label>
+          <Select
+            value={filters.customer_id}
+            onValueChange={(val) => handlers.onFilterChange('customer_id', val === 'ALL' ? '' : val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Customers" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Customers</SelectItem>
+              {customers.map((c) => (
+                <SelectItem key={c.customer_id} value={c.customer_id}>
+                  {c.customer_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <label>Order Status</label>
+          <div>
+            {(Object.keys(ORDER_STATUS_LABELS) as OrderStatus[]).map((status) => (
+              <label key={status}>
+                <Checkbox
+                  checked={filters.order_statuses.includes(status)}
+                  onCheckedChange={(checked) => handlers.onToggleOrderStatus(status, !!checked)}
+                />
+                <span>{ORDER_STATUS_LABELS[status]}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label>Payment Status</label>
+          <div>
+            {(Object.keys(PAYMENT_STATUS_LABELS) as OrderPaymentStatus[]).map((status) => (
+              <label key={status}>
+                <Checkbox
+                  checked={filters.payment_statuses.includes(status)}
+                  onCheckedChange={(checked) => handlers.onTogglePaymentStatus(status, !!checked)}
+                />
+                <span>{PAYMENT_STATUS_LABELS[status]}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <label>Start Date</label>
+          <Input
+            type="date"
+            value={filters.start_date}
+            onChange={(e) => handlers.onFilterChange('start_date', e.target.value)}
+          />
+        </div>
+
+        <div>
+          <label>End Date</label>
+          <Input
+            type="date"
+            value={filters.end_date}
+            onChange={(e) => handlers.onFilterChange('end_date', e.target.value)}
+          />
+        </div>
+
+        <div>
+          <Button variant="outline" onClick={handlers.onClearFilters}>Clear Filters</Button>
+          <Button onClick={handlers.onApplyFilters}>Search / Apply</Button>
+        </div>
+      </section>
+
+      {/* 3. Contextual Metrics */}
+      <section>
+        <div>
+          <span>Total Orders: </span>
+          <strong>{metrics.totalOrders}</strong>
+        </div>
+        <div>
+          <span>Total Order Value: </span>
+          <strong>{metrics.totalValue.toFixed(2)}</strong>
+        </div>
+        <div>
+          <span>Total Remaining: </span>
+          <strong>{metrics.totalRemaining.toFixed(2)}</strong>
+        </div>
+      </section>
+
+      {/* 4. Data Table */}
+      <main>
+        {selectedIds.length > 0 && (
+          <div>
+            <span>{selectedIds.length} items selected</span>
+            <Button
+              disabled={isPrinting}
+              onClick={() => handlers.onPrintInvoices(selectedIds)}
+            >
+              Print Selected Invoices
+            </Button>
+          </div>
+        )}
+
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>
+                <Checkbox
+                  checked={data.length > 0 && selectedIds.length === data.length}
+                  onCheckedChange={(checked) => handlers.onSelectAll(!!checked)}
+                />
+              </TableHead>
+              <TableHead onClick={() => handlers.onSort('order_code')}>
+                Order ID {sortBy === 'order_code' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+              </TableHead>
+              <TableHead onClick={() => handlers.onSort('customer_name')}>
+                Customer {sortBy === 'customer_name' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+              </TableHead>
+              <TableHead onClick={() => handlers.onSort('order_date')}>
+                Order Date {sortBy === 'order_date' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+              </TableHead>
+              <TableHead onClick={() => handlers.onSort('order_deliveryDate')}>
+                Delivery Date {sortBy === 'order_deliveryDate' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+              </TableHead>
+              <TableHead onClick={() => handlers.onSort('order_totalAmount')}>
+                Total Amount {sortBy === 'order_totalAmount' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+              </TableHead>
+              <TableHead onClick={() => handlers.onSort('order_paidAmount')}>
+                Paid Amount {sortBy === 'order_paidAmount' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+              </TableHead>
+              <TableHead onClick={() => handlers.onSort('order_remainingAmount')}>
+                Remaining Amount {sortBy === 'order_remainingAmount' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+              </TableHead>
+              <TableHead onClick={() => handlers.onSort('order_status')}>
+                Order Status {sortBy === 'order_status' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+              </TableHead>
+              <TableHead onClick={() => handlers.onSort('order_paymentStatus')}>
+                Payment Status {sortBy === 'order_paymentStatus' ? (sortOrder === 'asc' ? '↑' : '↓') : ''}
+              </TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+
+          <TableBody>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={11}>Loading...</TableCell>
+              </TableRow>
+            ) : data.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={11}>No records found.</TableCell>
+              </TableRow>
+            ) : (
+              data.map((item) => (
+                <TableRow key={item.order_id}>
+                  <TableCell>
+                    <Checkbox
+                      checked={selectedIds.includes(item.order_id)}
+                      onCheckedChange={(checked) => handlers.onSelectRow(item.order_id, !!checked)}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <button
+                      onClick={() => handlers.onNavigateToDetail(item.order_id)}
+                    >
+                      {item.order_code}
+                    </button>
+                  </TableCell>
+                  <TableCell>{item.customer_name}</TableCell>
+                  <TableCell>{item.order_date.substring(0, 10)}</TableCell>
+                  <TableCell>{item.order_deliveryDate ? item.order_deliveryDate.substring(0, 10) : '-'}</TableCell>
+                  <TableCell>{item.order_totalAmount.toFixed(2)}</TableCell>
+                  <TableCell>{item.order_paidAmount.toFixed(2)}</TableCell>
+                  <TableCell>{item.order_remainingAmount.toFixed(2)}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{ORDER_STATUS_LABELS[item.order_status]}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="outline">{PAYMENT_STATUS_LABELS[item.order_paymentStatus]}</Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handlers.onNavigateToDetail(item.order_id)}
+                    >
+                      View
+                    </Button>
+                    {(item.order_status === 'DRAFT' || item.order_status === 'PENDING') && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handlers.onNavigateToEdit(item.order_id)}
+                      >
+                        Edit
+                      </Button>
+                    )}
+                    {(item.order_paymentStatus === 'UNPAID' || item.order_paymentStatus === 'PARTIALLY_PAID') && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handlers.onNavigateToPayment(item.order_id)}
+                      >
+                        Register Payment
+                      </Button>
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isPrinting}
+                      onClick={() => handlers.onPrintInvoices([item.order_id])}
+                    >
+                      Print Invoice
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </main>
+
+      {/* 5. Pagination */}
+      <footer>
+        <div>
+          <span>
+            Showing {(page - 1) * pageSize + (data.length > 0 ? 1 : 0)} to{' '}
+            {Math.min(page * pageSize, totalCount)} of {totalCount} entries
+          </span>
+        </div>
+        <div>
+          <Select
+            value={pageSize.toString()}
+            onValueChange={(val) => handlers.onPageSizeChange(Number(val))}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="20">20 / page</SelectItem>
+              <SelectItem value="50">50 / page</SelectItem>
+              <SelectItem value="100">100 / page</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Button disabled={page <= 1} onClick={() => handlers.onPageChange(1)}>First</Button>
+          <Button disabled={page <= 1} onClick={() => handlers.onPageChange(page - 1)}>Previous</Button>
+          <span>Page {page} of {totalPages}</span>
+          <Button disabled={page >= totalPages} onClick={() => handlers.onPageChange(page + 1)}>Next</Button>
+          <Button disabled={page >= totalPages} onClick={() => handlers.onPageChange(totalPages)}>Last</Button>
+        </div>
+      </footer>
+
+      {/* Print Invoice Dialog */}
+      <Dialog open={isPrintDialogOpen} onOpenChange={handlers.onSetPrintDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Invoice Preview</DialogTitle>
+          </DialogHeader>
+          <div>
+            {printSnapshots.length === 0 ? (
+              <p>No snapshots available.</p>
+            ) : (
+              printSnapshots.map((snap) => (
+                <div key={snap.order_id}>
+                  <h3>Order: {snap.order_code}</h3>
+                  <pre>
+                    {JSON.stringify(snap.invoice_snapshot ?? {}, null, 2)}
+                  </pre>
+                  <hr />
+                </div>
+              ))
+            )}
+          </div>
+          <div>
+            <Button onClick={handlers.onPrintBrowser}>Confirm Print</Button>
+            <Button variant="outline" onClick={() => handlers.onSetPrintDialogOpen(false)}>Close</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};

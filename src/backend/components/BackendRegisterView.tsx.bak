@@ -1,0 +1,134 @@
+'use client'
+
+import React from 'react';
+import type { RequestedManagementRole } from '@/backend/actions/BackendRegister';
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Progress } from "@/components/ui/progress";
+import type { BackendRegisterState, BackendRegisterHandlers } from '@/backend/hooks/useBackendRegister';
+
+interface Props {
+  state: BackendRegisterState;
+  handlers: BackendRegisterHandlers;
+}
+
+export const BackendRegisterView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <section>
+        <header>
+          <h1>KHADER FACTORY ERP</h1>
+          <h2>Management Access Request</h2>
+          <span>Encrypted Connection</span>
+        </header>
+
+        <Alert variant="default">
+          <AlertTitle>Authorization Notice</AlertTitle>
+          <AlertDescription>
+            Submitting this form creates an access request subject to ADMIN review. No immediate access will be granted upon submission.
+            <br />
+            <span>[Status: PENDING_APPROVAL]</span>
+          </AlertDescription>
+        </Alert>
+
+        <form onSubmit={handlers.handleSubmit}>
+          <fieldset disabled={state.loading}>
+            <div>
+              <div>
+                <label>Internal Staff Identifier</label>
+                <Input
+                  value={state.form.staffIdentifier}
+                  onChange={(e) => handlers.handleFormChange('staffIdentifier', e.target.value)}
+                  placeholder="e.g. EMP-1234"
+                />
+              </div>
+
+              <div>
+                <label>Requested Management Role</label>
+                <Select
+                  value={state.form.requestedRole}
+                  onValueChange={(val) => handlers.handleFormChange('requestedRole', val as RequestedManagementRole)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select a role" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(state.roleLabels).map(([key, label]) => (
+                      <SelectItem key={key} value={key}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <div>
+                <label>Account Username</label>
+                <Input
+                  value={state.form.account}
+                  onChange={(e) => handlers.handleFormChange('account', e.target.value)}
+                  placeholder="Enter username"
+                  required
+                />
+              </div>
+
+              <div>
+                <label>Work Email</label>
+                <Input
+                  type="email"
+                  value={state.form.email}
+                  onChange={(e) => handlers.handleFormChange('email', e.target.value)}
+                  placeholder="Enter email"
+                  required
+                />
+              </div>
+            </div>
+
+            <div>
+              <label>Password</label>
+              <div>
+                <Input
+                  type={state.showPassword ? "text" : "password"}
+                  value={state.form.password}
+                  onChange={(e) => handlers.handleFormChange('password', e.target.value)}
+                  placeholder="Enter password"
+                  required
+                />
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  onClick={handlers.handleTogglePassword}
+                >
+                  {state.showPassword ? "Hide" : "Show"}
+                </Button>
+              </div>
+              
+              <div>
+                <span>Password Complexity</span>
+                <Progress value={state.passwordStrength} />
+              </div>
+            </div>
+
+            <footer>
+              <Button type="submit" disabled={state.loading}>
+                {state.loading ? "Processing..." : "Submit Access Request"}
+              </Button>
+              <Button 
+                type="button" 
+                variant="link" 
+                onClick={handlers.handleGoToLogin}
+                disabled={state.loading}
+              >
+                Return to Secure Login
+              </Button>
+            </footer>
+          </fieldset>
+        </form>
+      </section>
+    </main>
+  );
+};

@@ -1,0 +1,266 @@
+'use client'
+
+import React from 'react';
+import type { PayrollReportsState, PayrollReportsHandlers } from '@/backend/hooks/usePayrollReports';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+
+interface Props {
+  state: PayrollReportsState;
+  handlers: PayrollReportsHandlers;
+}
+
+export const PayrollReportsView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      {/* Filters Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Global Filters & Controls</CardTitle>
+          <CardDescription>Select period to generate reports</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div>
+            <label>Year</label>
+            <Select value={state.activeYear.toString()} onValueChange={handlers.handleYearChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select Year" />
+              </SelectTrigger>
+              <SelectContent>
+                {state.yearOptions.map(y => (
+                  <SelectItem key={y} value={y}>{y}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <label>Month</label>
+            <Select value={state.activeMonth.toString()} onValueChange={handlers.handleMonthChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select Month" />
+              </SelectTrigger>
+              <SelectContent>
+                {state.monthOptions.map(m => (
+                  <SelectItem key={m} value={m}>Month {m}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Button onClick={handlers.handleResetFilters} variant="secondary">Reset Filters</Button>
+            <Button onClick={handlers.handleExportDummy}>Export Report</Button>
+            <Button onClick={handlers.handleNavigateToGlobalList} variant="outline">
+              Global List
+            </Button>
+            <Button onClick={handlers.handleNavigateToPeriodList} variant="outline">
+              Period List
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* KPI Summary Section */}
+      <div>
+        <Card>
+          <CardHeader><CardTitle>Total Net Payroll</CardTitle></CardHeader>
+          <CardContent>
+            {state.isLoadingDashboard ? <Skeleton /> : <p>{state.dashboardData?.kpis?.total_net_payroll ?? 0}</p>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Total Paid Amount</CardTitle></CardHeader>
+          <CardContent>
+            {state.isLoadingDashboard ? <Skeleton /> : <p>{state.dashboardData?.kpis?.total_paid_amount ?? 0}</p>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Pending Payments</CardTitle></CardHeader>
+          <CardContent>
+            {state.isLoadingDashboard ? <Skeleton /> : <p>{state.dashboardData?.kpis?.pending_payments_amount ?? 0}</p>}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Total Deductions</CardTitle></CardHeader>
+          <CardContent>
+            {state.isLoadingDashboard ? <Skeleton /> : <p>{state.dashboardData?.kpis?.total_deductions ?? 0}</p>}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Analytics Section */}
+      <div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Deduction Breakdown</CardTitle>
+            <CardDescription>Absence vs. Late</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {state.isLoadingDashboard ? (
+              <Skeleton />
+            ) : !state.dashboardData ? (
+              <p>No data available</p>
+            ) : (
+              <div>
+                <p>
+                  Absence Deductions: {state.dashboardData.deduction_analytics.absence_deductions} 
+                  ({state.dashboardData.deduction_analytics.absence_percentage}%)
+                </p>
+                <progress 
+                  value={state.dashboardData.deduction_analytics.absence_percentage} 
+                  max="100" 
+                />
+                <p>
+                  Late Deductions: {state.dashboardData.deduction_analytics.late_deductions} 
+                  ({state.dashboardData.deduction_analytics.late_percentage}%)
+                </p>
+                <progress 
+                  value={state.dashboardData.deduction_analytics.late_percentage} 
+                  max="100" 
+                />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Departmental Expenditure</CardTitle>
+            <CardDescription>Salary summary by department</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {state.isLoadingDashboard ? (
+              <Skeleton />
+            ) : !state.dashboardData || state.dashboardData.department_summary.length === 0 ? (
+              <p>No department data</p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Department</TableHead>
+                    <TableHead>Base Salary</TableHead>
+                    <TableHead>Allowances</TableHead>
+                    <TableHead>Deductions</TableHead>
+                    <TableHead>Net Salary</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {state.dashboardData.department_summary.map((dept) => (
+                    <TableRow key={dept.department_name}>
+                      <TableCell>{dept.department_name}</TableCell>
+                      <TableCell>{dept.total_base_salary}</TableCell>
+                      <TableCell>{dept.total_allowances}</TableCell>
+                      <TableCell>{dept.total_deductions}</TableCell>
+                      <TableCell>{dept.final_net_salary}</TableCell>
+                      <TableCell>
+                        <Button 
+                          onClick={() => handlers.handleViewStaff(dept.department_name)}
+                          variant="ghost" 
+                          size="sm"
+                        >
+                          View Staff
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Actionable Data Section */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Pending Salary Payments (UNPAID)</CardTitle>
+          <CardDescription>Total Records: {state.isLoadingList ? '...' : state.pendingTotal}</CardDescription>
+          <Button 
+            onClick={handlers.handleNavigateToPendingList}
+            variant="outline"
+          >
+            View All Pending
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {state.isLoadingList ? (
+            <Skeleton />
+          ) : state.pendingList.length === 0 ? (
+            <p>No pending payments for this period.</p>
+          ) : (
+            <div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Code</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>Base Salary</TableHead>
+                    <TableHead>Net Salary</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {state.pendingList.map((item) => (
+                    <TableRow key={item.payroll_id}>
+                      <TableCell>{item.employee_code}</TableCell>
+                      <TableCell>{item.employee_name}</TableCell>
+                      <TableCell>{item.department}</TableCell>
+                      <TableCell>{item.base_salary}</TableCell>
+                      <TableCell>{item.final_salary}</TableCell>
+                      <TableCell>
+                        <Badge variant={item.payment_status === 'PAID' ? 'default' : 'destructive'}>
+                          {state.paymentStatusLabels[item.payment_status]}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Button 
+                          onClick={() => handlers.handleViewDetail(item.payroll_id)}
+                          variant="ghost" 
+                          size="sm"
+                        >
+                          View Detail
+                        </Button>
+                        <Button 
+                          onClick={() => handlers.handleViewHistory(item.employee_code)}
+                          variant="ghost" 
+                          size="sm"
+                        >
+                          History
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              
+              {/* Pagination Controls */}
+              <div>
+                <Button 
+                  onClick={handlers.handlePrevPage} 
+                  disabled={state.page <= 1}
+                  variant="outline"
+                >
+                  Previous
+                </Button>
+                <span>Page {state.page} of {state.totalPages}</span>
+                <Button 
+                  onClick={handlers.handleNextPage} 
+                  disabled={state.page >= state.totalPages}
+                  variant="outline"
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

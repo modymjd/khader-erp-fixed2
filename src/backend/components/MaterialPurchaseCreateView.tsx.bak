@@ -1,0 +1,308 @@
+'use client'
+
+import React from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import type { 
+  MaterialPurchaseCreateState, 
+  MaterialPurchaseCreateHandlers, 
+  LocalPurchaseItem 
+} from '@/backend/hooks/useMaterialPurchaseCreate'
+import type { PaymentMethodType } from '@/backend/actions/MaterialPurchaseCreate'
+
+interface Props {
+  state: MaterialPurchaseCreateState
+  handlers: MaterialPurchaseCreateHandlers
+}
+
+export const MaterialPurchaseCreateView = ({ state, handlers }: Props) => {
+  const {
+    supplierOptions,
+    rawMaterialOptions,
+    loadingOptions,
+    isSubmitting,
+    supplierId,
+    purchaseDate,
+    notes,
+    items,
+    paymentMethod,
+    paymentDate,
+    paymentReference,
+    paymentNotes,
+    paidAmountStr,
+    derivedCalculations,
+    PAYMENT_METHOD_LABELS,
+    PAYMENT_STATUS_LABELS
+  } = state
+
+  if (loadingOptions) {
+    return (
+      <main>
+        <div>Loading...</div>
+      </main>
+    )
+  }
+
+  return (
+    <main>
+      <header>
+        <nav>
+          <span>Purchases</span>
+          <span> / </span>
+          <span>New Material Purchase</span>
+        </nav>
+        <h2>Create Material Purchase</h2>
+        <aside>
+          <Button 
+            variant="outline" 
+            onClick={handlers.onCancel}
+            disabled={isSubmitting}
+          >
+            Cancel
+          </Button>
+          <Button onClick={handlers.handlePostPurchase} disabled={isSubmitting}>
+            Post Purchase
+          </Button>
+        </aside>
+      </header>
+
+      <section>
+        {/* Module A: General Information */}
+        <article>
+          <header>
+            <h3>Purchase Details</h3>
+          </header>
+          <div>
+            <label>Purchase Code</label>
+            <Input disabled placeholder="Auto-generated upon save" value="" />
+          </div>
+          <div>
+            <label>Supplier</label>
+            <Select value={supplierId} onValueChange={handlers.setSupplierId}>
+              <SelectTrigger>
+                <SelectValue placeholder="Select a supplier" />
+              </SelectTrigger>
+              <SelectContent>
+                {supplierOptions.map(opt => (
+                  <SelectItem key={opt.supplier_id} value={opt.supplier_id}>
+                    {opt.supplier_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <label>Purchase Date</label>
+            <Input 
+              type="date" 
+              value={purchaseDate} 
+              onChange={(e) => handlers.setPurchaseDate(e.target.value)} 
+            />
+          </div>
+          <div>
+            <label>Notes</label>
+            <Textarea 
+              value={notes} 
+              onChange={(e) => handlers.setNotes(e.target.value)} 
+              placeholder="Enter purchase notes..." 
+            />
+          </div>
+        </article>
+
+        {/* Module B: Purchase Items Grid */}
+        <article>
+          <header>
+            <h3>Raw Materials</h3>
+            <Button variant="secondary" onClick={handlers.handleAddItem}>
+              + Add Item
+            </Button>
+          </header>
+          
+          {items.length === 0 ? (
+            <div>No items added yet. Click "+ Add Item" to begin.</div>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Raw Material</th>
+                  <th>Unit</th>
+                  <th>Quantity</th>
+                  <th>Unit Price</th>
+                  <th>Line Total</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item: LocalPurchaseItem, index) => {
+                  const selectedMaterial = rawMaterialOptions.find(m => m.raw_material_id === item.rawMaterialId)
+                  const unitText = selectedMaterial ? selectedMaterial.measurement_unit : '-'
+                  const lineTotal = (Number(item.quantityStr || 0) * Number(item.unitPriceStr || 0)).toFixed(2)
+
+                  return (
+                    <tr key={item.id}>
+                      <td>{index + 1}</td>
+                      <td>
+                        <Select 
+                          value={item.rawMaterialId} 
+                          onValueChange={(val) => handlers.handleItemChange(item.id, 'rawMaterialId', val)}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select Material" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {rawMaterialOptions.map(opt => (
+                              <SelectItem key={opt.raw_material_id} value={opt.raw_material_id}>
+                                {opt.raw_material_name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </td>
+                      <td>{unitText}</td>
+                      <td>
+                        <Input 
+                          type="number" 
+                          min="0" 
+                          step="0.001" 
+                          value={item.quantityStr} 
+                          onChange={(e) => handlers.handleItemChange(item.id, 'quantityStr', e.target.value)} 
+                        />
+                      </td>
+                      <td>
+                        <Input 
+                          type="number" 
+                          min="0" 
+                          step="0.01" 
+                          value={item.unitPriceStr} 
+                          onChange={(e) => handlers.handleItemChange(item.id, 'unitPriceStr', e.target.value)} 
+                        />
+                      </td>
+                      <td>{lineTotal}</td>
+                      <td>
+                        <Button variant="destructive" size="sm" onClick={() => handlers.handleRemoveItem(item.id)}>
+                          Remove
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td colSpan={2}>Total Items: {derivedCalculations.totalItems}</td>
+                  <td colSpan={2}>Total Quantity: {derivedCalculations.totalQuantity.toFixed(3)}</td>
+                  <td colSpan={3}>Subtotal: {derivedCalculations.subtotal.toFixed(2)}</td>
+                </tr>
+              </tfoot>
+            </table>
+          )}
+        </article>
+
+        {/* Module C: Financial Settlement */}
+        <article>
+          <header>
+            <h3>Payment & Settlement</h3>
+          </header>
+          
+          <div>
+            {/* Left Panel: Payment Entry */}
+            <div>
+              <div>
+                <label>Payment Method</label>
+                <Select value={paymentMethod} onValueChange={(val: PaymentMethodType) => handlers.setPaymentMethod(val)}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select Method" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethodType[]).map(key => (
+                      <SelectItem key={key} value={key}>
+                        {PAYMENT_METHOD_LABELS[key]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <label>Payment Date</label>
+                <Input 
+                  type="date" 
+                  value={paymentDate} 
+                  onChange={(e) => handlers.setPaymentDate(e.target.value)} 
+                />
+              </div>
+
+              <div>
+                <label>Reference</label>
+                <Input 
+                  value={paymentReference} 
+                  onChange={(e) => handlers.setPaymentReference(e.target.value)} 
+                  placeholder="Transaction ID / Cheque No" 
+                />
+              </div>
+
+              <div>
+                <label>Payment Notes</label>
+                <Textarea 
+                  value={paymentNotes} 
+                  onChange={(e) => handlers.setPaymentNotes(e.target.value)} 
+                />
+              </div>
+            </div>
+
+            {/* Right Panel: Financial Summary */}
+            <div>
+              <div>
+                <label>Total Amount</label>
+                <div>{derivedCalculations.subtotal.toFixed(2)}</div>
+              </div>
+
+              <div>
+                <label>Paid Amount</label>
+                <Input 
+                  type="number" 
+                  min="0" 
+                  step="0.01" 
+                  value={paidAmountStr} 
+                  onChange={(e) => handlers.setPaidAmountStr(e.target.value)} 
+                />
+              </div>
+
+              <div>
+                <label>Remaining Amount</label>
+                <div>{derivedCalculations.remainingAmount.toFixed(2)}</div>
+              </div>
+
+              <div>
+                <label>Payment Status</label>
+                <span>{PAYMENT_STATUS_LABELS[derivedCalculations.paymentStatus]}</span>
+              </div>
+            </div>
+          </div>
+        </article>
+      </section>
+      
+      <footer>
+        <Button 
+          variant="outline" 
+          onClick={handlers.onCancel}
+          disabled={isSubmitting}
+        >
+          Cancel
+        </Button>
+        <Button onClick={handlers.handlePostPurchase} disabled={isSubmitting}>
+          Post Purchase
+        </Button>
+      </footer>
+    </main>
+  )
+}

@@ -1,0 +1,314 @@
+'use client'
+
+import React from 'react'
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { Separator } from "@/components/ui/separator";
+import type { DamagedInventoryCreateState, DamagedInventoryCreateHandlers } from '@/backend/hooks/useDamagedInventoryCreate'
+import type { InventoryItemType } from '@/backend/actions/DamagedInventoryCreate';
+
+interface Props {
+  state: DamagedInventoryCreateState
+  handlers: DamagedInventoryCreateHandlers
+}
+
+export const DamagedInventoryCreateView = ({ state, handlers }: Props) => {
+  const {
+    formState,
+    items,
+    employees,
+    isLoadingInitial,
+    isLoadingItems,
+    isSubmitting,
+    previewMetrics,
+    displayDateObj,
+    ITEM_TYPE_LABELS,
+    REASON_OPTIONS
+  } = state;
+
+  const {
+    handleFormFieldChange,
+    handleDateSelect,
+    handleSubmit,
+    onCancel,
+    onViewList,
+    onViewLogs
+  } = handlers;
+
+  if (isLoadingInitial) {
+    return (
+      <main>
+        <div>Loading initialization data...</div>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      <header>
+        <div>
+          <span>Inventory Management / Damaged Records / Record Damage</span>
+          <h1>Record Damaged Inventory</h1>
+        </div>
+        <menu>
+          <Button 
+            variant="outline" 
+            disabled={isSubmitting} 
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+          <Button 
+            disabled={isSubmitting} 
+            onClick={handleSubmit}
+          >
+            Confirm & Post Record
+          </Button>
+        </menu>
+      </header>
+
+      <article>
+        {/* Column A: Data Entry Form */}
+        <section>
+          <fieldset>
+            <legend>Item Identification</legend>
+            
+            <div>
+              <Label>Item Category</Label>
+              <RadioGroup 
+                value={formState.itemType} 
+                onValueChange={(val: string) => handleFormFieldChange('itemType', val as InventoryItemType)}
+                disabled={isSubmitting}
+              >
+                <div>
+                  <RadioGroupItem value="RAW_MATERIAL" id="type-rm" />
+                  <Label htmlFor="type-rm">{ITEM_TYPE_LABELS['RAW_MATERIAL']}</Label>
+                </div>
+                <div>
+                  <RadioGroupItem value="FINAL_PRODUCT" id="type-fp" />
+                  <Label htmlFor="type-fp">{ITEM_TYPE_LABELS['FINAL_PRODUCT']}</Label>
+                </div>
+              </RadioGroup>
+            </div>
+
+            <div>
+              <Label>Select Specific Item</Label>
+              <Select 
+                value={formState.itemId} 
+                onValueChange={(val) => handleFormFieldChange('itemId', val)}
+                disabled={isLoadingItems || isSubmitting}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={isLoadingItems ? "Loading items..." : "Select an item"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {items.length === 0 ? (
+                    <SelectItem value="empty" disabled>No items found</SelectItem>
+                  ) : (
+                    items.map(item => (
+                      <SelectItem key={item.item_id} value={item.item_id}>
+                        {item.item_code} - {item.item_name} (Stock: {item.current_quantity})
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+          </fieldset>
+
+          <Separator />
+
+          <fieldset>
+            <legend>Damage Metrics</legend>
+            
+            <div>
+              <div>
+                <Label>Quantity Lost</Label>
+                <div>
+                  <Input 
+                    type="number" 
+                    min="0" 
+                    step="0.001" 
+                    value={formState.quantityLost} 
+                    onChange={(e) => handleFormFieldChange('quantityLost', e.target.value)}
+                    disabled={!formState.itemId || isSubmitting}
+                    placeholder="0.00"
+                  />
+                  {previewMetrics.measurementUnit && (
+                    <span>{previewMetrics.measurementUnit}</span>
+                  )}
+                </div>
+              </div>
+              
+              <div>
+                <Label>Date of Damage</Label>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" disabled={isSubmitting}>
+                      {formState.damageDate ? formState.damageDate : "Pick a date"}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent>
+                    <Calendar
+                      mode="single"
+                      selected={displayDateObj}
+                      onSelect={handleDateSelect}
+                      initialFocus
+                    />
+                  </PopoverContent>
+                </Popover>
+              </div>
+            </div>
+          </fieldset>
+
+          <Separator />
+
+          <fieldset>
+            <legend>Context & Accountability</legend>
+            
+            <div>
+              <div>
+                <Label>Primary Reason</Label>
+                <Select 
+                  value={formState.reason} 
+                  onValueChange={(val) => handleFormFieldChange('reason', val)}
+                  disabled={isSubmitting}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select reason" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {REASON_OPTIONS.map(opt => (
+                      <SelectItem key={opt} value={opt}>{opt}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <Label>Responsible Employee (Optional)</Label>
+                <Select 
+                  value={formState.responsibleEmployeeId} 
+                  onValueChange={(val) => handleFormFieldChange('responsibleEmployeeId', val)}
+                  disabled={isSubmitting}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select employee" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NONE">-- None --</SelectItem>
+                    {employees.map(emp => (
+                      <SelectItem key={emp.employee_id} value={emp.employee_id}>
+                        {emp.employee_code} - {emp.full_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div>
+              <Label>Additional Notes</Label>
+              <Textarea 
+                value={formState.notes}
+                onChange={(e) => handleFormFieldChange('notes', e.target.value)}
+                placeholder="Provide any additional context or incident description..."
+                disabled={isSubmitting}
+              />
+            </div>
+          </fieldset>
+        </section>
+
+        {/* Column B: Live Impact Analysis & Audit Context */}
+        <aside>
+          <Card>
+            <CardHeader>
+              <CardTitle>Financial Impact Preview</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl>
+                <dt>Current Unit Value</dt>
+                <dd>{previewMetrics.unitPrice.toFixed(2)}</dd>
+                
+                <dt>Total Financial Loss</dt>
+                <dd>
+                  <Badge variant={previewMetrics.costImpact > 0 ? "destructive" : "secondary"}>
+                    {previewMetrics.costImpact.toFixed(2)}
+                  </Badge>
+                </dd>
+              </dl>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Stock Level Projection</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl>
+                <dt>Current Stock</dt>
+                <dd>{previewMetrics.currentStock}</dd>
+                
+                <dt>Projected Post-Damage Stock</dt>
+                <dd>{previewMetrics.projectedStock.toFixed(3)}</dd>
+              </dl>
+
+              {previewMetrics.showLowStockWarning && (
+                <Alert variant="destructive">
+                  <AlertTitle>Low Stock Warning</AlertTitle>
+                  <AlertDescription>
+                    Posting this damage record will drop the inventory level below its minimum threshold.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Audit & System Actions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Alert>
+                <AlertTitle>System Notice</AlertTitle>
+                <AlertDescription>
+                  This action is irreversible. Submitting this form will instantly deduct stock, generate an audited <strong>DAMAGE</strong> movement, and record the financial loss.
+                </AlertDescription>
+              </Alert>
+
+              <nav>
+                <ul>
+                  <li>
+                    <Button 
+                      variant="link" 
+                      onClick={onViewList}
+                    >
+                      View Recent Damaged Inventory List
+                    </Button>
+                  </li>
+                  <li>
+                    <Button 
+                      variant="link" 
+                      onClick={onViewLogs}
+                    >
+                      View Global Inventory Movement Logs
+                    </Button>
+                  </li>
+                </ul>
+              </nav>
+            </CardContent>
+          </Card>
+        </aside>
+      </article>
+    </main>
+  );
+}

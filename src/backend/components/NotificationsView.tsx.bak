@@ -1,0 +1,227 @@
+'use client'
+
+import React from 'react';
+import type { NotificationType, NotificationReadStatus } from '@/backend/actions/Notifications';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { NotificationsState, NotificationsHandlers } from '@/backend/hooks/useNotifications';
+
+// ===== 枚举映射 =====
+const TYPE_LABELS: Record<NotificationType, string> = {
+  LOW_STOCK: 'Low Stock',
+  PAYMENT_DUE: 'Payment Due',
+  ATTENDANCE_EXCEPTION: 'Attendance Exception',
+  SECURITY_ALERT: 'Security Alert',
+  GENERAL: 'General',
+};
+
+const READ_STATUS_LABELS: Record<NotificationReadStatus, string> = {
+  UNREAD: 'Unread',
+  READ: 'Read',
+};
+
+interface Props {
+  state: NotificationsState;
+  handlers: NotificationsHandlers;
+}
+
+export const NotificationsView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      <header>
+        <div>
+          <h2>Notifications</h2>
+          <span>Unread: {state.totalUnread}</span>
+        </div>
+        <div>
+          <Button onClick={handlers.handleMarkAllRead} disabled={state.totalUnread === 0}>
+            Mark All Read
+          </Button>
+          <Button onClick={handlers.fetchList}>
+            Refresh
+          </Button>
+        </div>
+      </header>
+
+      <section>
+        <div>
+          <Tabs 
+            value={state.filters.typeFilter} 
+            onValueChange={(val) => handlers.handleFormFieldChange('typeFilter', val as NotificationType | 'ALL')}
+          >
+            <TabsList>
+              <TabsTrigger value="ALL">All Types</TabsTrigger>
+              <TabsTrigger value="LOW_STOCK">{TYPE_LABELS.LOW_STOCK}</TabsTrigger>
+              <TabsTrigger value="PAYMENT_DUE">{TYPE_LABELS.PAYMENT_DUE}</TabsTrigger>
+              <TabsTrigger value="ATTENDANCE_EXCEPTION">{TYPE_LABELS.ATTENDANCE_EXCEPTION}</TabsTrigger>
+              <TabsTrigger value="SECURITY_ALERT">{TYPE_LABELS.SECURITY_ALERT}</TabsTrigger>
+              <TabsTrigger value="GENERAL">{TYPE_LABELS.GENERAL}</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
+        <div>
+          <Select 
+            value={state.filters.readStatusFilter} 
+            onValueChange={(val) => handlers.handleFormFieldChange('readStatusFilter', val as NotificationReadStatus | 'ALL')}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Read Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Status</SelectItem>
+              <SelectItem value="UNREAD">{READ_STATUS_LABELS.UNREAD}</SelectItem>
+              <SelectItem value="READ">{READ_STATUS_LABELS.READ}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Input 
+            type="date" 
+            value={state.filters.startDate}
+            onChange={(e) => handlers.handleFormFieldChange('startDate', e.target.value)}
+            placeholder="Start Date"
+          />
+          <Input 
+            type="date" 
+            value={state.filters.endDate}
+            onChange={(e) => handlers.handleFormFieldChange('endDate', e.target.value)}
+            placeholder="End Date"
+          />
+
+          <Input 
+            type="text" 
+            value={state.localKeyword}
+            onChange={handlers.handleKeywordChange}
+            onCompositionStart={handlers.handleCompositionStart}
+            onCompositionEnd={handlers.handleCompositionEnd}
+            placeholder="Search notifications..."
+          />
+        </div>
+      </section>
+
+      <section>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Status & Type</TableHead>
+              <TableHead>Details</TableHead>
+              <TableHead>Related Record</TableHead>
+              <TableHead>Date & Time</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {state.loading ? (
+              <TableRow>
+                <TableCell colSpan={5}>
+                  <p>Loading notifications...</p>
+                </TableCell>
+              </TableRow>
+            ) : state.list.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={5}>
+                  <div>
+                    <p>No notifications match your filters.</p>
+                    <Button onClick={handlers.handleClearFilters}>Clear Filters</Button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              state.list.map(item => (
+                <TableRow key={item.notification_id}>
+                  <TableCell>
+                    {item.read_status === 'UNREAD' && <span>(Unread) </span>}
+                    <span>{TYPE_LABELS[item.notification_type]}</span>
+                  </TableCell>
+                  <TableCell>
+                    <strong>{item.notification_title}</strong>
+                    <p>{item.notification_message}</p>
+                  </TableCell>
+                  <TableCell>
+                    {item.related_type ? (
+                      <span>{item.related_type} - {item.related_id}</span>
+                    ) : (
+                      <span>-</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {new Date(item.created_at).toLocaleString()}
+                  </TableCell>
+                  <TableCell>
+                    <Button 
+                      variant="secondary" 
+                      onClick={() => handlers.handleToggleRead(item.notification_id, item.read_status)}
+                    >
+                      Mark as {item.read_status === 'READ' ? 'Unread' : 'Read'}
+                    </Button>
+                    <Button 
+                      variant="default"
+                      disabled={!item.related_type}
+                      onClick={() => handlers.handleViewRecord(item)}
+                    >
+                      View Record
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </section>
+
+      <footer>
+        <div>
+          <span>Total Records: {state.total}</span>
+        </div>
+        <div>
+          <Select 
+            value={String(state.pageSize)} 
+            onValueChange={(val) => {
+              handlers.setPageSize(Number(val));
+              handlers.setPage(1);
+            }}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Rows per page" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="10">10 / page</SelectItem>
+              <SelectItem value="20">20 / page</SelectItem>
+              <SelectItem value="50">50 / page</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Button 
+            disabled={state.page <= 1} 
+            onClick={() => handlers.setPage(1)}
+          >
+            First
+          </Button>
+          <Button 
+            disabled={state.page <= 1} 
+            onClick={() => handlers.setPage(p => p - 1)}
+          >
+            Previous
+          </Button>
+          <span>Page {state.page} of {state.totalPages}</span>
+          <Button 
+            disabled={state.page >= state.totalPages} 
+            onClick={() => handlers.setPage(p => p + 1)}
+          >
+            Next
+          </Button>
+          <Button 
+            disabled={state.page >= state.totalPages} 
+            onClick={() => handlers.setPage(state.totalPages)}
+          >
+            Last
+          </Button>
+        </div>
+      </footer>
+    </div>
+  );
+};

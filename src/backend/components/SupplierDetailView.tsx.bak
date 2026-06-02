@@ -1,0 +1,383 @@
+'use client'
+import React from 'react';
+import { useRouter } from 'next/navigation';
+import { MaterialPurchaseDetail } from '@/backend/route-params';
+import type { SupplierDetailState, SupplierDetailHandlers } from '@/backend/hooks/useSupplierDetail';
+import { toast } from "sonner";
+
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+
+interface Props {
+  state: SupplierDetailState;
+  handlers: SupplierDetailHandlers;
+}
+
+export const SupplierDetailView = ({ state, handlers }: Props) => {
+  const router = useRouter();
+
+  if (!state.supplierId) {
+    return <div><p>Missing Supplier ID. Please navigate from the Supplier List.</p></div>;
+  }
+
+  if (state.loadingDetail) {
+    return <div><p>Loading supplier details...</p></div>;
+  }
+
+  if (!state.detail) {
+    return <div><p>Supplier not found or unable to load.</p></div>;
+  }
+
+  const detail = state.detail;
+
+  return (
+    <div>
+      {/* 1. Page Header Module */}
+      <header>
+        <nav>
+          <span>System Root &gt; Supplier Management &gt; Supplier Profile</span>
+        </nav>
+        <div>
+          <h1>{detail.supplier_name}</h1>
+          <p>
+            <span>ID: {detail.supplier_code}</span> | 
+            <span>Status: {state.STATUS_LABELS[detail.system_status]}</span>
+          </p>
+        </div>
+        <menu>
+          <Button onClick={handlers.handleEditClick} variant="outline">Edit Details</Button>
+          <Button onClick={() => toast("Create Purchase Order functionality requires module routing")} variant="outline">Create PO</Button>
+          <Button onClick={handlers.openPaymentModal} variant="default">Record Payment</Button>
+          <Button onClick={handlers.handleExportStatement} variant="secondary">Export Statement</Button>
+        </menu>
+      </header>
+
+      <hr />
+
+      {/* 2. KPI Ribbon */}
+      <section>
+        <h2>Performance Metrics</h2>
+        <dl>
+          <div>
+            <dt>Outstanding Balance</dt>
+            <dd>{detail.outstanding_balance.toFixed(2)}</dd>
+          </div>
+          <div>
+            <dt>Delivery Reliability</dt>
+            <dd>{detail.delivery_reliability.toFixed(2)}%</dd>
+          </div>
+          <div>
+            <dt>Average Lead Time</dt>
+            <dd>{detail.average_lead_time_days} Days</dd>
+          </div>
+          <div>
+            <dt>Material Return Rate</dt>
+            <dd>{detail.return_rate.toFixed(2)}%</dd>
+          </div>
+          <div>
+            <dt>Total Purchase Volume</dt>
+            <dd>{detail.total_purchase_volume.toFixed(2)}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <hr />
+
+      {/* 3. Core Profile & Commercial Data Grid */}
+      <section>
+        <article>
+          <h3>Identity & Contact Info</h3>
+          <p>Phone: {detail.phone || 'N/A'}</p>
+          <p>Email: {detail.email || 'N/A'}</p>
+          <p>Address: {detail.address || 'N/A'}</p>
+          <p>Notes: {detail.notes || 'N/A'}</p>
+        </article>
+
+        <article>
+          <h3>Commercial & Contractual Terms</h3>
+          <p>Payment Terms: {detail.payment_terms || 'N/A'}</p>
+          <p>Account Created: {new Date(detail.created_at).toLocaleString()}</p>
+          <p>Last Updated: {new Date(detail.updated_at).toLocaleString()}</p>
+        </article>
+
+        <article>
+          <h3>Material Coverage Summary</h3>
+          <div>
+            <h4>Approved Categories</h4>
+            <ul>
+              {detail.material_categories.length > 0 
+                ? detail.material_categories.map(cat => <li key={cat}>{cat}</li>)
+                : <li>No categories tagged</li>}
+            </ul>
+          </div>
+          <div>
+            <h4>Linked Raw Materials Catalog</h4>
+            {detail.raw_materials.length > 0 ? (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Name</th>
+                    <th>Type</th>
+                    <th>Current Inventory</th>
+                    <th>Low Threshold</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {detail.raw_materials.map(rm => (
+                    <tr key={rm.material_id}>
+                      <td>{rm.material_code}</td>
+                      <td>{rm.material_name}</td>
+                      <td>{rm.material_type}</td>
+                      <td>{rm.current_quantity} {rm.measurement_unit}</td>
+                      <td>{rm.low_stock_threshold}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p>No raw materials linked.</p>
+            )}
+          </div>
+        </article>
+      </section>
+
+      <hr />
+
+      {/* 4. Transactional Data Matrices */}
+      <section>
+        <Tabs defaultValue="purchases">
+          <TabsList>
+            <TabsTrigger value="purchases">Purchase History</TabsTrigger>
+            <TabsTrigger value="payments">Payment Records</TabsTrigger>
+            <TabsTrigger value="returns">Supplier Return Documents</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="purchases">
+            {state.loadingPurchases ? (
+              <p>Loading purchases...</p>
+            ) : state.purchases.length === 0 ? (
+              <p>No purchase history found.</p>
+            ) : (
+              <>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Purchase Date</th>
+                      <th>Purchase Code</th>
+                      <th>Total Value</th>
+                      <th>Paid / Remaining</th>
+                      <th>Payment Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.purchases.map(p => (
+                      <tr key={p.purchase_id}>
+                        <td>{new Date(p.purchase_date).toLocaleDateString()}</td>
+                        <td>{p.purchase_code}</td>
+                        <td>{p.total_amount.toFixed(2)}</td>
+                        <td>{p.paid_amount.toFixed(2)} / {p.remaining_amount.toFixed(2)}</td>
+                        <td>{state.PURCHASE_PAYMENT_STATUS_LABELS[p.payment_status]}</td>
+                        <td>
+                          <Button 
+                            variant="link" 
+                            onClick={() => MaterialPurchaseDetail.navigateToWithPurchaseId(router, { purchaseId: p.purchase_id })}
+                          >
+                            View Details
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <nav>
+                  <Button disabled={state.purchasesPage <= 1} onClick={() => handlers.loadPurchases(state.purchasesPage - 1)}>Prev</Button>
+                  <span>Page {state.purchasesPage} (Total: {state.purchasesTotal})</span>
+                  <Button disabled={state.purchasesPage * state.PAGE_SIZE >= state.purchasesTotal} onClick={() => handlers.loadPurchases(state.purchasesPage + 1)}>Next</Button>
+                </nav>
+              </>
+            )}
+          </TabsContent>
+
+          <TabsContent value="payments">
+            {state.loadingPayments ? (
+              <p>Loading payments...</p>
+            ) : state.payments.length === 0 ? (
+              <p>No payment records found.</p>
+            ) : (
+              <>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Payment Date</th>
+                      <th>Payment Code</th>
+                      <th>Payment Method</th>
+                      <th>Reference ID</th>
+                      <th>Payment Amount</th>
+                      <th>Linked Purchase</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.payments.map(p => (
+                      <tr key={p.payment_id}>
+                        <td>{new Date(p.payment_date).toLocaleDateString()}</td>
+                        <td>{p.payment_code}</td>
+                        <td>{state.PAYMENT_METHOD_LABELS[p.payment_method]}</td>
+                        <td>{p.reference || '-'}</td>
+                        <td>{p.payment_amount.toFixed(2)}</td>
+                        <td>{p.linked_purchase_code || '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <nav>
+                  <Button disabled={state.paymentsPage <= 1} onClick={() => handlers.loadPayments(state.paymentsPage - 1)}>Prev</Button>
+                  <span>Page {state.paymentsPage} (Total: {state.paymentsTotal})</span>
+                  <Button disabled={state.paymentsPage * state.PAGE_SIZE >= state.paymentsTotal} onClick={() => handlers.loadPayments(state.paymentsPage + 1)}>Next</Button>
+                </nav>
+              </>
+            )}
+          </TabsContent>
+
+          <TabsContent value="returns">
+            {state.loadingReturns ? (
+              <p>Loading returns...</p>
+            ) : state.returns.length === 0 ? (
+              <p>No return documents found.</p>
+            ) : (
+              <>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Return Date</th>
+                      <th>Return Code</th>
+                      <th>Status</th>
+                      <th>Reason Category</th>
+                      <th>Financial Impact</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.returns.map(r => (
+                      <tr key={r.return_id}>
+                        <td>{new Date(r.return_date).toLocaleDateString()}</td>
+                        <td>{r.return_code}</td>
+                        <td>{state.RETURN_STATUS_LABELS[r.return_status]}</td>
+                        <td>{r.reason_category}</td>
+                        <td>{r.financial_impact.toFixed(2)}</td>
+                        <td>
+                          <Button variant="link" onClick={() => toast("Return details view routing required")}>
+                            View Details
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <nav>
+                  <Button disabled={state.returnsPage <= 1} onClick={() => handlers.loadReturns(state.returnsPage - 1)}>Prev</Button>
+                  <span>Page {state.returnsPage} (Total: {state.returnsTotal})</span>
+                  <Button disabled={state.returnsPage * state.PAGE_SIZE >= state.returnsTotal} onClick={() => handlers.loadReturns(state.returnsPage + 1)}>Next</Button>
+                </nav>
+              </>
+            )}
+          </TabsContent>
+        </Tabs>
+      </section>
+
+      {/* Record Payment Dialog */}
+      <Dialog open={state.isPaymentModalOpen} onOpenChange={handlers.setIsPaymentModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Record Supplier Payment</DialogTitle>
+          </DialogHeader>
+          
+          <fieldset disabled={state.submittingPayment}>
+            <div>
+              <label>Amount</label>
+              <Input 
+                type="number" 
+                min="0.01" 
+                step="0.01" 
+                value={state.paymentForm.amount} 
+                onChange={(e) => handlers.handlePaymentFormChange('amount', e.target.value)} 
+                placeholder="0.00"
+              />
+            </div>
+            
+            <div>
+              <label>Payment Method</label>
+              <Select value={state.paymentForm.payment_method} onValueChange={(v) => handlers.handlePaymentFormChange('payment_method', v as any)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Method" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(state.PAYMENT_METHOD_LABELS).map(([key, label]) => (
+                    <SelectItem key={key} value={key}>{label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div>
+              <label>Payment Date</label>
+              <Input 
+                type="date" 
+                value={state.paymentForm.payment_date} 
+                onChange={(e) => handlers.handlePaymentFormChange('payment_date', e.target.value)} 
+              />
+            </div>
+
+            <div>
+              <label>External Reference ID</label>
+              <Input 
+                type="text" 
+                value={state.paymentForm.reference} 
+                onChange={(e) => handlers.handlePaymentFormChange('reference', e.target.value)} 
+                placeholder="Cheque No, Transfer Ref..."
+              />
+            </div>
+
+            <div>
+              <label>Allocate to Purchase (Optional)</label>
+              <Select value={state.paymentForm.purchase_id} onValueChange={(v) => handlers.handlePaymentFormChange('purchase_id', v)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Unpaid Purchase" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">-- None (General Account Payment) --</SelectItem>
+                  {state.unpaidPurchases.map(p => (
+                    <SelectItem key={p.purchase_id} value={p.purchase_id}>
+                      {p.purchase_code} (Remaining: {p.remaining_amount.toFixed(2)})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <label>Notes</label>
+              <Textarea 
+                value={state.paymentForm.notes} 
+                onChange={(e) => handlers.handlePaymentFormChange('notes', e.target.value)} 
+                placeholder="Optional notes..."
+              />
+            </div>
+          </fieldset>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setIsPaymentModalOpen(false)}>Cancel</Button>
+            <Button variant="default" onClick={handlers.submitPayment} disabled={state.submittingPayment}>
+              {state.submittingPayment ? 'Saving...' : 'Confirm Payment'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};

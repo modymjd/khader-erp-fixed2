@@ -1,0 +1,133 @@
+'use client'
+
+import React from 'react';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import type { RawMaterialEditState, RawMaterialEditHandlers } from '@/backend/hooks/useRawMaterialEdit';
+
+interface Props {
+  state: RawMaterialEditState;
+  handlers: RawMaterialEditHandlers;
+}
+
+export const RawMaterialEditView = ({ state, handlers }: Props) => {
+  const {
+    loading,
+    saving,
+    detailData,
+    suppliers,
+    formData,
+    stockStatus,
+    STOCK_STATUS_LABELS,
+    MATERIAL_TYPES,
+    MEASUREMENT_UNITS,
+    EMPTY_SUPPLIER_VALUE
+  } = state;
+
+  const { handleSubmit, handleCancel, setFormData } = handlers;
+
+  if (loading || !formData || !detailData) {
+    return <div className="p-8 text-center">Loading...</div>;
+  }
+
+  return (
+    <div className="container mx-auto p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <h1 className="text-3xl font-bold">Edit Raw Material</h1>
+        <Badge variant={stockStatus === 'LOW_STOCK' ? 'destructive' : 'default'}>
+          {STOCK_STATUS_LABELS[stockStatus]}
+        </Badge>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Material Information: {detailData.materialCode}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Material Name</Label>
+                <Input 
+                  value={formData.name} 
+                  onChange={e => setFormData({...formData, name: e.target.value})} 
+                  required 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Material Type</Label>
+                <Select 
+                  value={formData.materialType} 
+                  onValueChange={v => setFormData({...formData, materialType: v})}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {MATERIAL_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Measurement Unit</Label>
+                <Select 
+                  value={formData.measurementUnit} 
+                  onValueChange={v => setFormData({...formData, measurementUnit: v})}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {MEASUREMENT_UNITS.map(u => <SelectItem key={u} value={u}>{u}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Unit Price</Label>
+                <Input 
+                  type="number" 
+                  step="0.01"
+                  value={formData.unitPrice} 
+                  onChange={e => setFormData({...formData, unitPrice: parseFloat(e.target.value)})} 
+                  required 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Low Stock Threshold</Label>
+                <Input 
+                  type="number" 
+                  step="0.001"
+                  value={formData.lowStockThreshold} 
+                  onChange={e => setFormData({...formData, lowStockThreshold: parseFloat(e.target.value)})} 
+                  required 
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Supplier</Label>
+                <Select 
+                  value={formData.supplierId} 
+                  onValueChange={v => setFormData({...formData, supplierId: v})}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={EMPTY_SUPPLIER_VALUE}>None</SelectItem>
+                    {suppliers.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="pt-4 flex gap-2">
+              <Button type="submit" disabled={saving}>
+                {saving ? 'Saving...' : 'Save Changes'}
+              </Button>
+              <Button type="button" variant="outline" onClick={handleCancel}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+};

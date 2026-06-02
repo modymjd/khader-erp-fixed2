@@ -1,0 +1,194 @@
+'use client'
+
+import React from 'react';
+import type { PayrollPaymentStatus } from '@/frontend/actions/MySalary';
+import type { MySalaryState, MySalaryHandlers } from '@/frontend/hooks/useMySalary';
+import { 
+  Select, 
+  SelectTrigger, 
+  SelectValue, 
+  SelectContent, 
+  SelectItem 
+} from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { 
+  Table, 
+  TableHeader, 
+  TableRow, 
+  TableHead, 
+  TableBody, 
+  TableCell 
+} from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// ===== 枚举映射 =====
+const STATUS_LABELS: Record<PayrollPaymentStatus, string> = {
+  UNPAID: 'Unpaid',
+  PAID: 'Paid',
+};
+
+interface Props {
+  state: MySalaryState;
+  handlers: MySalaryHandlers;
+}
+
+export const MySalaryView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <header>
+        <h1>Financial Telemetry & Compensation</h1>
+        <p>Personal payroll breakdown and historical disbursement records.</p>
+      </header>
+
+      <section>
+        <div>
+          <Select 
+            value={state.filterForm.year} 
+            onValueChange={(val) => handlers.handleFilterChange('year', val)} 
+            disabled={state.isLoadingPeriods}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select Year" />
+            </SelectTrigger>
+            <SelectContent>
+              {state.availablePeriods.map(y => (
+                <SelectItem key={y.year} value={y.year.toString()}>
+                  {y.year}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select 
+            value={state.filterForm.month} 
+            onValueChange={(val) => handlers.handleFilterChange('month', val)} 
+            disabled={state.isLoadingPeriods || !state.filterForm.year}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select Month" />
+            </SelectTrigger>
+            <SelectContent>
+              {state.availableMonthsForSelectedYear.map(m => (
+                <SelectItem key={m} value={m.toString()}>
+                  {m}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Button 
+            onClick={handlers.handleFilterApply} 
+            disabled={state.isLoadingPeriods || !state.filterForm.year || !state.filterForm.month}
+          >
+            Retrieve Data
+          </Button>
+        </div>
+      </section>
+
+      <section>
+        {state.isLoadingBreakdown ? (
+          <div>
+            <Skeleton />
+            <Skeleton />
+            <Skeleton />
+          </div>
+        ) : !state.breakdown ? (
+          <div>
+            <p>No breakdown data found for the selected period.</p>
+          </div>
+        ) : (
+          <div>
+            <Card>
+              <CardHeader>
+                <CardTitle>Selected Period ({state.breakdown.payroll_period_year} - {state.breakdown.payroll_period_month})</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p>Final Salary: {state.breakdown.payroll_final_salary}</p>
+                <div>
+                  <span>Status: {STATUS_LABELS[state.breakdown.payroll_payment_status]}</span>
+                  <span>Date: {state.breakdown.payroll_payment_date ? state.breakdown.payroll_payment_date.substring(0, 10) : 'N/A'}</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Gross Additions</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p>Base Salary: {state.breakdown.payroll_base_salary}</p>
+                <p>Allowances: {state.breakdown.payroll_allowances}</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Penalty Deductions</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p>Absence Deductions: {state.breakdown.payroll_absence_deductions}</p>
+                <p>Late Deductions: {state.breakdown.payroll_late_deductions}</p>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </section>
+
+      <section>
+        <p>
+          [Base Salary] + [Allowances] - [Absence Deductions] - [Late Deductions] = [Final Salary]
+        </p>
+      </section>
+
+      <section>
+        <h2>Disbursement History</h2>
+        
+        {state.isLoadingHistory ? (
+          <Skeleton />
+        ) : state.historyList.length === 0 ? (
+          <p>No historical records found.</p>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Period</TableHead>
+                <TableHead>Final Salary Amount</TableHead>
+                <TableHead>Payment Date</TableHead>
+                <TableHead>Payment Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {state.historyList.map(item => (
+                <TableRow key={item.payroll_id}>
+                  <TableCell>{item.payroll_period_year} / {item.payroll_period_month}</TableCell>
+                  <TableCell>{item.payroll_final_salary}</TableCell>
+                  <TableCell>{item.payroll_payment_date ? item.payroll_payment_date.substring(0, 10) : ''}</TableCell>
+                  <TableCell>{STATUS_LABELS[item.payroll_payment_status]}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+
+        <div>
+          <Button 
+            variant="outline" 
+            disabled={state.historyPage <= 1 || state.isLoadingHistory} 
+            onClick={handlers.handlePreviousPage}
+          >
+            Previous
+          </Button>
+          <span>Page {state.historyPage} of {state.totalPages}</span>
+          <Button 
+            variant="outline" 
+            disabled={state.historyPage >= state.totalPages || state.isLoadingHistory} 
+            onClick={handlers.handleNextPage}
+          >
+            Next
+          </Button>
+        </div>
+      </section>
+    </main>
+  );
+}

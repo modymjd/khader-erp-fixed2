@@ -1,0 +1,276 @@
+'use client'
+
+import React from 'react'
+import { toast } from "sonner"
+import type { EmployeeListState, EmployeeListHandlers } from '@/backend/hooks/useEmployeeList'
+import {
+  Button,
+  Input,
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter
+} from '@/backend/components/ui'
+
+interface Props {
+  state: EmployeeListState
+  handlers: EmployeeListHandlers
+}
+
+export const EmployeeListView = ({ state, handlers }: Props) => {
+  const {
+    filterState,
+    page,
+    pageSize,
+    loading,
+    list,
+    total,
+    filterOptions,
+    salaryVisible,
+    statusDialogVisible,
+    newStatus,
+    isUpdatingStatus,
+    employeeStatusLabels,
+    accountStatusLabels
+  } = state
+
+  return (
+    <main>
+      <header>
+        <div>
+          <h1>Employee Directory</h1>
+          <span>Total Employees: {total}</span>
+        </div>
+        <div>
+          <Button onClick={handlers.navigateToCreate}>Register New Employee</Button>
+          <Button variant="secondary" onClick={() => toast.info('Export functionality placeholder')}>Export Data</Button>
+          <Button variant="secondary" onClick={() => toast.info('Batch Print functionality placeholder')}>Batch Print QR Codes</Button>
+        </div>
+      </header>
+
+      <section>
+        <div>
+          <Input 
+            placeholder="Search by Employee Code, Name, or National ID" 
+            value={filterState.keyword}
+            onChange={(e) => handlers.handleFilterChange('keyword', e.target.value)}
+          />
+        </div>
+
+        <div>
+          <Select value={filterState.department} onValueChange={(val) => handlers.handleFilterChange('department', val === '_all' ? '' : val)}>
+            <SelectTrigger>
+              <SelectValue placeholder="All Departments" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="_all">All Departments</SelectItem>
+              {filterOptions.departments.map(dept => (
+                <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={filterState.position} onValueChange={(val) => handlers.handleFilterChange('position', val === '_all' ? '' : val)}>
+            <SelectTrigger>
+              <SelectValue placeholder="All Positions" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="_all">All Positions</SelectItem>
+              {filterOptions.positions.map(pos => (
+                <SelectItem key={pos} value={pos}>{pos}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={filterState.shiftId} onValueChange={(val) => handlers.handleFilterChange('shiftId', val === '_all' ? '' : val)}>
+            <SelectTrigger>
+              <SelectValue placeholder="All Shifts" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="_all">All Shifts</SelectItem>
+              {filterOptions.shifts.map(shift => (
+                <SelectItem key={shift.id} value={shift.id}>{shift.name} ({shift.code})</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select value={filterState.status} onValueChange={(val) => handlers.handleFilterChange('status', val === '_all' ? '' : val)}>
+            <SelectTrigger>
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="_all">All Statuses</SelectItem>
+              {Object.entries(employeeStatusLabels).map(([key, label]) => (
+                <SelectItem key={key} value={key}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <label>
+            <input 
+              type="checkbox" 
+              checked={filterState.missingQrCode}
+              onChange={(e) => handlers.handleFilterChange('missingQrCode', e.target.checked)} 
+            />
+            Missing QR Code
+          </label>
+
+          <label>
+            <input 
+              type="checkbox" 
+              checked={filterState.unlinkedAccount}
+              onChange={(e) => handlers.handleFilterChange('unlinkedAccount', e.target.checked)} 
+            />
+            Unlinked System Account
+          </label>
+        </div>
+
+        <div>
+          <Button onClick={handlers.handleApplyFilters}>Apply Filters</Button>
+          <Button variant="ghost" onClick={handlers.handleClearFilters}>Clear Filters</Button>
+        </div>
+      </section>
+
+      <section>
+        {loading ? (
+          <div>Loading employees matrix...</div>
+        ) : list.length === 0 ? (
+          <div>No employees found.</div>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Profile & ID</th>
+                <th>System Info</th>
+                <th>Organization</th>
+                <th>Operations</th>
+                <th>Financials</th>
+                <th>State</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map(emp => (
+                <tr key={emp.employeeId}>
+                  <td>
+                    <div>
+                      {emp.profileImageUrl ? (
+                        <img src={emp.profileImageUrl} alt="Avatar" />
+                      ) : (
+                        <span>[No Avatar]</span>
+                      )}
+                    </div>
+                    <div>
+                      <strong>{emp.fullName}</strong>
+                      <p>{emp.employeeCode}</p>
+                    </div>
+                  </td>
+                  <td>
+                    <div>
+                      Account: {emp.hasLinkedAccount ? (
+                        <span>{emp.accountStatus ? accountStatusLabels[emp.accountStatus] : 'Linked'}</span>
+                      ) : (
+                        <span>Unlinked</span>
+                      )}
+                    </div>
+                    <div>
+                      QR Code: {emp.hasQrCode ? 'Active' : 'Missing'}
+                    </div>
+                  </td>
+                  <td>
+                    <p>{emp.department}</p>
+                    <p>{emp.position}</p>
+                  </td>
+                  <td>
+                    {emp.shift ? (
+                      <p>{emp.shift.shiftName} ({emp.shift.startTime} - {emp.shift.endTime})</p>
+                    ) : (
+                      <p>Unassigned</p>
+                    )}
+                  </td>
+                  <td>
+                    <div>
+                      {salaryVisible[emp.employeeId] ? emp.baseSalary.toFixed(2) : '****'}
+                      <Button variant="ghost" size="sm" onClick={() => handlers.toggleSalaryVisibility(emp.employeeId)}>
+                        {salaryVisible[emp.employeeId] ? 'Hide' : 'Show'}
+                      </Button>
+                    </div>
+                  </td>
+                  <td>
+                    <span>{employeeStatusLabels[emp.status]}</span>
+                  </td>
+                  <td>
+                    <Button variant="ghost" size="sm" onClick={() => handlers.navigateToDetail(emp.employeeId)}>View</Button>
+                    <Button variant="ghost" size="sm" onClick={() => handlers.navigateToEdit(emp.employeeId)}>Edit</Button>
+                    <Button variant="ghost" size="sm" onClick={() => handlers.navigateToAttendance(emp.employeeId)}>Attendance</Button>
+                    <Button variant="ghost" size="sm" onClick={() => handlers.navigateToPayroll(emp.employeeId)}>Payroll</Button>
+                    
+                    <Button variant="secondary" size="sm" onClick={() => handlers.handleRegenerateQr(emp.employeeId)}>Regen QR</Button>
+                    <Button variant="secondary" size="sm" onClick={() => handlers.openStatusDialog(emp.employeeId, emp.status)}>Change Status</Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <footer>
+        <div>
+          <span>Showing {(page - 1) * pageSize + (list.length > 0 ? 1 : 0)} to {(page - 1) * pageSize + list.length} of {total} records</span>
+        </div>
+        <div>
+          <Select value={pageSize.toString()} onValueChange={(val) => { handlers.setPageSize(Number(val)); handlers.setPage(1); }}>
+            <SelectTrigger>
+              <SelectValue placeholder="Rows per page" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="20">20</SelectItem>
+              <SelectItem value="50">50</SelectItem>
+              <SelectItem value="100">100</SelectItem>
+            </SelectContent>
+          </Select>
+          
+          <Button disabled={page <= 1} onClick={() => handlers.setPage(p => p - 1)}>Previous</Button>
+          <span>Page {page}</span>
+          <Button disabled={page * pageSize >= total} onClick={() => handlers.setPage(p => p + 1)}>Next</Button>
+        </div>
+      </footer>
+
+      <Dialog open={statusDialogVisible} onOpenChange={handlers.setStatusDialogVisible}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change Employment Status</DialogTitle>
+          </DialogHeader>
+          <div>
+            <Select 
+              value={newStatus} 
+              onValueChange={(val) => handlers.setNewStatus(val as any)}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select new status" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(employeeStatusLabels).map(([key, label]) => (
+                  <SelectItem key={key} value={key}>{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => handlers.setStatusDialogVisible(false)} disabled={isUpdatingStatus}>Cancel</Button>
+            <Button onClick={handlers.handleUpdateStatusConfirm} disabled={!newStatus || isUpdatingStatus}>Confirm Change</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </main>
+  )
+}

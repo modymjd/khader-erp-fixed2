@@ -1,0 +1,238 @@
+'use client'
+import React from 'react'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Badge } from '@/components/ui/badge'
+import type { PayrollListState, PayrollListHandlers } from '@/backend/hooks/usePayrollList'
+import type { PayrollPaymentStatus } from '@/backend/actions/PayrollList'
+
+const STATUS_LABELS: Record<PayrollPaymentStatus, string> = {
+  PAID: 'Paid',
+  UNPAID: 'Unpaid',
+}
+
+interface Props {
+  state: PayrollListState
+  handlers: PayrollListHandlers
+}
+
+export const PayrollListView = ({ state, handlers }: Props) => {
+  const {
+    filterForm,
+    departmentOptions,
+    list,
+    total,
+    loading,
+    optionsLoading,
+    page,
+    pageSize,
+    YEARS,
+    MONTHS,
+  } = state;
+
+  const {
+    handleFormFieldChange,
+    handleApplyFilter,
+    handleResetFilter,
+    handleGeneratePayroll,
+    handleViewDetails,
+    handlePageChange,
+    handlePageSizeChange,
+  } = handlers;
+
+  return (
+    <div>
+      <div>
+        <h2>Payroll Management</h2>
+        <Button onClick={handleGeneratePayroll}>
+          Generate Payroll
+        </Button>
+      </div>
+
+      <fieldset>
+        <legend>Filters</legend>
+        <div>
+          <Select 
+            value={filterForm.periodYear} 
+            onValueChange={(val) => handleFormFieldChange('periodYear', val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Year" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value=" ">All Years</SelectItem>
+              {YEARS.map(y => (
+                <SelectItem key={y} value={y}>{y}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select 
+            value={filterForm.periodMonth} 
+            onValueChange={(val) => handleFormFieldChange('periodMonth', val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Month" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value=" ">All Months</SelectItem>
+              {MONTHS.map(m => (
+                <SelectItem key={m} value={m}>{m}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select 
+            value={filterForm.department} 
+            onValueChange={(val) => handleFormFieldChange('department', val)}
+            disabled={optionsLoading}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Department" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value=" ">All Departments</SelectItem>
+              {departmentOptions.map(dept => (
+                <SelectItem key={dept} value={dept}>{dept}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Select 
+            value={filterForm.paymentStatus} 
+            onValueChange={(val) => handleFormFieldChange('paymentStatus', val as PayrollPaymentStatus | 'ALL')}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Status</SelectItem>
+              <SelectItem value="PAID">{STATUS_LABELS.PAID}</SelectItem>
+              <SelectItem value="UNPAID">{STATUS_LABELS.UNPAID}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Input 
+            placeholder="Employee ID or Name" 
+            value={filterForm.employeeKeyword}
+            onChange={(e) => handleFormFieldChange('employeeKeyword', e.target.value)}
+          />
+
+          <Button type="button" onClick={handleResetFilter} variant="outline">
+            Reset
+          </Button>
+          <Button type="button" onClick={handleApplyFilter}>
+            Search
+          </Button>
+        </div>
+      </fieldset>
+
+      <div>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Employee</TableHead>
+              <TableHead>Period</TableHead>
+              <TableHead>Base Salary</TableHead>
+              <TableHead>Allowances</TableHead>
+              <TableHead>Absence Days</TableHead>
+              <TableHead>Late Hours</TableHead>
+              <TableHead>Total Deductions</TableHead>
+              <TableHead>Final Salary</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading && (
+              <TableRow>
+                <TableCell colSpan={10}>Loading payroll records...</TableCell>
+              </TableRow>
+            )}
+            
+            {!loading && list.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={10}>No payroll records found.</TableCell>
+              </TableRow>
+            )}
+
+            {!loading && list.map((record) => (
+              <TableRow key={record.payroll_id}>
+                <TableCell>
+                  <div>{record.employee_code}</div>
+                  <div>{record.employee_name}</div>
+                  <div>{record.department}</div>
+                </TableCell>
+                <TableCell>{record.period_year}-{String(record.period_month).padStart(2, '0')}</TableCell>
+                <TableCell>{record.base_salary.toFixed(2)}</TableCell>
+                <TableCell>{record.allowances.toFixed(2)}</TableCell>
+                <TableCell>{record.absence_days}</TableCell>
+                <TableCell>{record.late_hours}</TableCell>
+                <TableCell>{record.total_deductions.toFixed(2)}</TableCell>
+                <TableCell>{record.final_salary.toFixed(2)}</TableCell>
+                <TableCell>
+                  <Badge variant={record.payment_status === 'PAID' ? 'default' : 'secondary'}>
+                    {STATUS_LABELS[record.payment_status]}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <Button variant="outline" size="sm" onClick={() => handleViewDetails(record.payroll_id)}>
+                    View
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div>
+        <span>Total: {total} records</span>
+        <Select 
+          value={pageSize.toString()} 
+          onValueChange={(val) => handlePageSizeChange(Number(val))}
+        >
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="10">10 / page</SelectItem>
+            <SelectItem value="20">20 / page</SelectItem>
+            <SelectItem value="50">50 / page</SelectItem>
+          </SelectContent>
+        </Select>
+        
+        <Button 
+          variant="outline" 
+          disabled={page <= 1} 
+          onClick={() => handlePageChange(Math.max(1, page - 1))}
+        >
+          Previous
+        </Button>
+        <span>Page {page}</span>
+        <Button 
+          variant="outline" 
+          disabled={page * pageSize >= total} 
+          onClick={() => handlePageChange(page + 1)}
+        >
+          Next
+        </Button>
+      </div>
+    </div>
+  )
+}

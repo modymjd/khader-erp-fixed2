@@ -1,0 +1,381 @@
+'use client'
+import React from 'react'
+import type { SecurityConcurrencyControl } from '@/backend/actions/SecuritySettings'
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription, CardFooter } from '@/components/ui/card';
+import { Label } from '@/components/ui/label';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { ShieldAlert, Trash2, Plus } from 'lucide-react';
+import type { SecuritySettingsState, SecuritySettingsHandlers } from '@/backend/hooks/useSecuritySettings'
+
+// ===== 枚举映射 =====
+const CONCURRENCY_LABELS: Record<SecurityConcurrencyControl, string> = {
+  ALLOW_MULTIPLE: 'Allow multiple devices',
+  TERMINATE_PREVIOUS: 'Terminate previous session',
+  BLOCK_NEW: 'Block new login',
+};
+
+const ROLE_LABELS: Record<string, string> = {
+  ADMIN: 'Administrator',
+  SALES_MANAGER: 'Sales Manager',
+  INVENTORY_MANAGER: 'Inventory Manager',
+  HR_MANAGER: 'HR Manager',
+  EMPLOYEE: 'Employee',
+};
+
+interface Props {
+  state: SecuritySettingsState
+  handlers: SecuritySettingsHandlers
+}
+
+export const SecuritySettingsView = ({ state, handlers }: Props) => {
+  const {
+    isPageLoading,
+    isSaving,
+    passwordPolicy,
+    lockoutPolicy,
+    sessionPolicy,
+    twoFactorMetrics,
+    twoFactorEnforcement,
+    ipAllowlist,
+    ipAllowlistLoading,
+    newIpRange,
+    newIpDesc,
+    isAddingIp,
+    isRemovingIp,
+  } = state;
+
+  const {
+    handlePasswordPolicyChange,
+    handleLockoutPolicyChange,
+    handleSessionPolicyChange,
+    handleTwoFactorChange,
+    handleApplyPolicies,
+    handleDiscardChanges,
+    handleViewAuditLogs,
+    handleAddIpRule,
+    handleRemoveIpRule,
+    setNewIpRange,
+    setNewIpDesc,
+  } = handlers;
+
+  if (isPageLoading) {
+    return (
+      <div>
+        <p>Loading security configuration...</p>
+      </div>
+    );
+  }
+
+  if (!passwordPolicy || !lockoutPolicy || !sessionPolicy) {
+    return (
+      <div>
+        <p>Error loading configuration data. Please try again later.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* Header Actions Area */}
+      <header>
+        <div>
+          <h2>Security & Access Policies</h2>
+          <p>Configure global system authentication, session lifetimes, and network restrictions.</p>
+        </div>
+        <div>
+          <Button variant="outline" onClick={handleViewAuditLogs}>
+            <ShieldAlert />
+            View Security Audit Logs
+          </Button>
+          <Button variant="secondary" onClick={handleDiscardChanges} disabled={isSaving}>
+            Discard Changes
+          </Button>
+          <Button onClick={handleApplyPolicies} disabled={isSaving}>
+            {isSaving ? 'Applying...' : 'Apply Security Policies'}
+          </Button>
+        </div>
+      </header>
+
+      {/* Main Grid */}
+      <main>
+        {/* Column 1: Identity & Authentication Policies */}
+        <section>
+          {/* Module A: Password Complexity Rules */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Password Integrity</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div>
+                <Label>Minimum Length</Label>
+                <Input
+                  type="number"
+                  value={passwordPolicy.policy_min_length.toString()}
+                  onChange={(e) => handlePasswordPolicyChange('policy_min_length', parseInt(e.target.value, 10) || 0)}
+                  min={1}
+                />
+              </div>
+              
+              <div>
+                <div>
+                  <Label>Require Uppercase Letters</Label>
+                  <Switch
+                    checked={passwordPolicy.policy_require_uppercase}
+                    onCheckedChange={(val) => handlePasswordPolicyChange('policy_require_uppercase', val)}
+                  />
+                </div>
+                <div>
+                  <Label>Require Lowercase Letters</Label>
+                  <Switch
+                    checked={passwordPolicy.policy_require_lowercase}
+                    onCheckedChange={(val) => handlePasswordPolicyChange('policy_require_lowercase', val)}
+                  />
+                </div>
+                <div>
+                  <Label>Require Numeric Digits</Label>
+                  <Switch
+                    checked={passwordPolicy.policy_require_numbers}
+                    onCheckedChange={(val) => handlePasswordPolicyChange('policy_require_numbers', val)}
+                  />
+                </div>
+                <div>
+                  <Label>Require Special Symbols</Label>
+                  <Switch
+                    checked={passwordPolicy.policy_require_symbols}
+                    onCheckedChange={(val) => handlePasswordPolicyChange('policy_require_symbols', val)}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label>Expiration Period (Days)</Label>
+                <Input
+                  type="number"
+                  value={passwordPolicy.policy_expiration_days.toString()}
+                  onChange={(e) => handlePasswordPolicyChange('policy_expiration_days', parseInt(e.target.value, 10) || 0)}
+                  min={0}
+                />
+              </div>
+
+              <div>
+                <Label>History Retention (Restricted old passwords)</Label>
+                <Input
+                  type="number"
+                  value={passwordPolicy.policy_history_retention.toString()}
+                  onChange={(e) => handlePasswordPolicyChange('policy_history_retention', parseInt(e.target.value, 10) || 0)}
+                  min={0}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Module B: 2FA Enforcement Matrix */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Multi-Factor Authentication</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Alert>
+                <AlertTitle>Enforcement Notification</AlertTitle>
+                <AlertDescription>
+                  Roles newly assigned to enforce 2FA will be required to configure it upon their next authentication request.
+                </AlertDescription>
+              </Alert>
+
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>System Role</TableHead>
+                    <TableHead>Active Accounts</TableHead>
+                    <TableHead>Enforce 2FA</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {twoFactorMetrics.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={3}>No role metrics available.</TableCell>
+                    </TableRow>
+                  ) : (
+                    twoFactorMetrics.map((metric) => (
+                      <TableRow key={metric.metric_role}>
+                        <TableCell>{ROLE_LABELS[metric.metric_role] || metric.metric_role}</TableCell>
+                        <TableCell>{metric.metric_active_count}</TableCell>
+                        <TableCell>
+                          <Switch
+                            checked={twoFactorEnforcement[metric.metric_role] ?? false}
+                            onCheckedChange={(val) => handleTwoFactorChange(metric.metric_role, val)}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Column 2: Threat Mitigation & Session Control */}
+        <section>
+          {/* Module C: Brute Force & Lockout Defense */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Login Attempt Restrictions</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div>
+                <Label>Attempt Threshold (Failed logins before lockout)</Label>
+                <Input
+                  type="number"
+                  value={lockoutPolicy.policy_attempt_threshold.toString()}
+                  onChange={(e) => handleLockoutPolicyChange('policy_attempt_threshold', parseInt(e.target.value, 10) || 0)}
+                  min={1}
+                />
+              </div>
+
+              <div>
+                <Label>Lockout Duration (Minutes)</Label>
+                <Input
+                  type="number"
+                  value={lockoutPolicy.policy_lockout_duration_minutes.toString()}
+                  onChange={(e) => handleLockoutPolicyChange('policy_lockout_duration_minutes', parseInt(e.target.value, 10) || 0)}
+                  min={1}
+                  disabled={lockoutPolicy.policy_require_manual_unlock}
+                />
+              </div>
+
+              <div>
+                <Label>Require Admin Manual Unlock</Label>
+                <Switch
+                  checked={lockoutPolicy.policy_require_manual_unlock}
+                  onCheckedChange={(val) => handleLockoutPolicyChange('policy_require_manual_unlock', val)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Module D: Session Lifecycle Management */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Session Timeout Policy</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div>
+                <Label>Idle Timeout (Minutes)</Label>
+                <Input
+                  type="number"
+                  value={sessionPolicy.policy_idle_timeout_minutes.toString()}
+                  onChange={(e) => handleSessionPolicyChange('policy_idle_timeout_minutes', parseInt(e.target.value, 10) || 0)}
+                  min={1}
+                />
+              </div>
+
+              <div>
+                <Label>Absolute Token Lifespan (Hours)</Label>
+                <Input
+                  type="number"
+                  value={sessionPolicy.policy_absolute_lifespan_hours.toString()}
+                  onChange={(e) => handleSessionPolicyChange('policy_absolute_lifespan_hours', parseInt(e.target.value, 10) || 0)}
+                  min={1}
+                />
+              </div>
+
+              <div>
+                <Label>Concurrency Control</Label>
+                <Select
+                  value={sessionPolicy.policy_concurrency_control}
+                  onValueChange={(val) => handleSessionPolicyChange('policy_concurrency_control', val as SecurityConcurrencyControl)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select concurrency policy" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALLOW_MULTIPLE">{CONCURRENCY_LABELS.ALLOW_MULTIPLE}</SelectItem>
+                    <SelectItem value="TERMINATE_PREVIOUS">{CONCURRENCY_LABELS.TERMINATE_PREVIOUS}</SelectItem>
+                    <SelectItem value="BLOCK_NEW">{CONCURRENCY_LABELS.BLOCK_NEW}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Module E: IP Access Control (Allowlist) */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Network Restrictions</CardTitle>
+              <CardDescription>
+                Requests originating outside the defined ranges will be denied and trigger a security alert.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {ipAllowlistLoading ? (
+                <p>Loading network rules...</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>IP / CIDR Block</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {ipAllowlist.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={3}>No IP restrictions configured. All traffic is currently allowed.</TableCell>
+                      </TableRow>
+                    ) : (
+                      ipAllowlist.map((rule) => (
+                        <TableRow key={rule.rule_id}>
+                          <TableCell>{rule.rule_ip_range}</TableCell>
+                          <TableCell>{rule.rule_description}</TableCell>
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveIpRule(rule.rule_id)}
+                              disabled={isRemovingIp === rule.rule_id}
+                            >
+                              <Trash2 />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+            <CardFooter>
+              <div>
+                <Label>New IP Range / CIDR</Label>
+                <Input
+                  value={newIpRange}
+                  onChange={(e) => setNewIpRange(e.target.value)}
+                  placeholder="e.g. 192.168.1.0/24"
+                />
+              </div>
+              <div>
+                <Label>Description</Label>
+                <Input
+                  value={newIpDesc}
+                  onChange={(e) => setNewIpDesc(e.target.value)}
+                  placeholder="e.g. Main Factory Floor"
+                />
+              </div>
+              <Button onClick={handleAddIpRule} disabled={isAddingIp || !newIpRange.trim()}>
+                <Plus />
+                {isAddingIp ? 'Adding...' : 'Add Rule'}
+              </Button>
+            </CardFooter>
+          </Card>
+        </section>
+      </main>
+    </div>
+  );
+}

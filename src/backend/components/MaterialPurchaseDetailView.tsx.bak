@@ -1,0 +1,310 @@
+'use client'
+
+import React from 'react'
+import type { PaymentMethod } from '@/backend/actions/MaterialPurchaseDetail';
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { 
+  type MaterialPurchaseDetailState, 
+  type MaterialPurchaseDetailHandlers,
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_METHOD_LABELS,
+  SUPPLIER_STATUS_LABELS
+} from '@/backend/hooks/useMaterialPurchaseDetail';
+
+interface Props {
+  state: MaterialPurchaseDetailState;
+  handlers: MaterialPurchaseDetailHandlers;
+}
+
+export const MaterialPurchaseDetailView = ({ state, handlers }: Props) => {
+  const { loading, submitting, data, isPaymentModalOpen, paymentForm } = state;
+
+  if (loading) {
+    return (
+      <div>
+        <p>Loading purchase details...</p>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div>
+        <h2>Purchase Not Found</h2>
+        <p>The requested material purchase record could not be loaded or does not exist.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <header>
+        <div>
+          <span>Material Purchases / Detail</span>
+          <h1>{data.purchase_code}</h1>
+          <Badge>{PAYMENT_STATUS_LABELS[data.payment_status]}</Badge>
+        </div>
+        <div>
+          <Button variant="secondary" onClick={handlers.handlePrint}>Print / Export PDF</Button>
+          
+          <Dialog open={isPaymentModalOpen} onOpenChange={handlers.setIsPaymentModalOpen}>
+            <DialogTrigger asChild>
+              <Button disabled={data.payment_status === 'FULLY_PAID'}>
+                Register Payment
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Register Supplier Payment</DialogTitle>
+              </DialogHeader>
+              <div>
+                <div>
+                  <Label>Amount to Pay</Label>
+                  <Input 
+                    type="number" 
+                    value={paymentForm.amount} 
+                    onChange={(e) => handlers.handleFormChange('amount', parseFloat(e.target.value) || 0)} 
+                    placeholder="Enter amount"
+                    max={data.remaining_amount}
+                  />
+                  <span>Remaining Balance: {data.remaining_amount.toFixed(2)}</span>
+                </div>
+                <div>
+                  <Label>Payment Method</Label>
+                  <Select 
+                    value={paymentForm.paymentMethod} 
+                    onValueChange={(val) => handlers.handleFormChange('paymentMethod', val as PaymentMethod)}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select method" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[]).map((method) => (
+                        <SelectItem key={method} value={method}>
+                          {PAYMENT_METHOD_LABELS[method]}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Payment Date</Label>
+                  <Input 
+                    type="date" 
+                    value={paymentForm.paymentDate} 
+                    onChange={(e) => handlers.handleFormChange('paymentDate', e.target.value)} 
+                  />
+                </div>
+                <div>
+                  <Label>Reference</Label>
+                  <Input 
+                    value={paymentForm.reference} 
+                    onChange={(e) => handlers.handleFormChange('reference', e.target.value)} 
+                    placeholder="e.g. Transaction ID, Check No."
+                  />
+                </div>
+                <div>
+                  <Label>Notes</Label>
+                  <Textarea 
+                    value={paymentForm.notes} 
+                    onChange={(e) => handlers.handleFormChange('notes', e.target.value)} 
+                    placeholder="Add payment notes here..."
+                  />
+                </div>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => handlers.setIsPaymentModalOpen(false)}>Cancel</Button>
+                <Button onClick={handlers.handleRegisterPayment} disabled={submitting || paymentForm.amount <= 0}>
+                  Confirm Payment
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </header>
+
+      <section>
+        <Card>
+          <CardHeader><CardTitle>Total Purchase Value</CardTitle></CardHeader>
+          <CardContent><p>{data.total_amount.toFixed(2)}</p></CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Amount Paid</CardTitle></CardHeader>
+          <CardContent><p>{data.paid_amount.toFixed(2)}</p></CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Remaining Balance</CardTitle></CardHeader>
+          <CardContent><p>{data.remaining_amount.toFixed(2)}</p></CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle>Supplier Global Balance</CardTitle></CardHeader>
+          <CardContent><p>{data.supplier.outstanding_balance.toFixed(2)}</p></CardContent>
+        </Card>
+      </section>
+
+      <div>
+        <main>
+          <Card>
+            <CardHeader>
+              <CardTitle>Material Lines</CardTitle>
+              <p>Total Items: {data.items.length}</p>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Material Code</TableHead>
+                    <TableHead>Material Name</TableHead>
+                    <TableHead>Unit</TableHead>
+                    <TableHead>Quantity</TableHead>
+                    <TableHead>Unit Price</TableHead>
+                    <TableHead>Line Total</TableHead>
+                    <TableHead>Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.items.length === 0 ? (
+                    <TableRow>
+                      <TableCell>No materials received</TableCell>
+                    </TableRow>
+                  ) : (
+                    data.items.map((item) => (
+                      <TableRow key={item.item_id}>
+                        <TableCell>{item.material_code}</TableCell>
+                        <TableCell>{item.material_name}</TableCell>
+                        <TableCell>{item.measurement_unit}</TableCell>
+                        <TableCell>{item.quantity.toFixed(3)}</TableCell>
+                        <TableCell>{item.unit_price.toFixed(2)}</TableCell>
+                        <TableCell>{item.line_total.toFixed(2)}</TableCell>
+                        <TableCell>
+                          <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => handlers.handleNavigateToStockAudit(item.raw_material_id)}
+                          >
+                            View Stock Audit
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Payment Allocations</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Payment Code</TableHead>
+                    <TableHead>Payment Date</TableHead>
+                    <TableHead>Payment Method</TableHead>
+                    <TableHead>Reference</TableHead>
+                    <TableHead>Amount Paid</TableHead>
+                    <TableHead>Operator</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.payments.length === 0 ? (
+                    <TableRow>
+                      <TableCell>No payment records found.</TableCell>
+                    </TableRow>
+                  ) : (
+                    data.payments.map((payment) => (
+                      <TableRow key={payment.payment_id}>
+                        <TableCell>{payment.payment_code}</TableCell>
+                        <TableCell>{new Date(payment.payment_date).toLocaleDateString()}</TableCell>
+                        <TableCell>{PAYMENT_METHOD_LABELS[payment.payment_method]}</TableCell>
+                        <TableCell>{payment.reference || '-'}</TableCell>
+                        <TableCell>{payment.amount.toFixed(2)}</TableCell>
+                        <TableCell>{payment.created_by_name || '-'}</TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </main>
+
+        <aside>
+          <Card>
+            <CardHeader>
+              <CardTitle>Supplier Information</CardTitle>
+              <Button 
+                variant="link" 
+                onClick={() => handlers.handleNavigateToSupplierProfile(data.supplier.supplier_id)}
+              >
+                View Profile
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <ul>
+                <li><strong>Name:</strong> {data.supplier.supplier_name}</li>
+                <li><strong>Code:</strong> {data.supplier.supplier_code}</li>
+                <li><strong>Phone:</strong> {data.supplier.supplier_phone || 'N/A'}</li>
+                <li><strong>Email:</strong> {data.supplier.supplier_email || 'N/A'}</li>
+                <li>
+                  <strong>Status:</strong> 
+                  <Badge variant={data.supplier.supplier_status === 'ACTIVE' ? 'default' : 'secondary'}>
+                    {SUPPLIER_STATUS_LABELS[data.supplier.supplier_status]}
+                  </Badge>
+                </li>
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Execution Details</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul>
+                <li><strong>Purchase Date:</strong> {new Date(data.purchase_date).toLocaleDateString()}</li>
+                <li><strong>System Entry Date:</strong> {new Date(data.created_at).toLocaleString()}</li>
+                <li><strong>Registered By:</strong> {data.created_by_name || 'System'}</li>
+                <li><strong>Last Updated:</strong> {new Date(data.updated_at).toLocaleString()}</li>
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Notes & Remarks</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p>{data.notes || 'No remarks provided for this purchase order.'}</p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>System Audit Links</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Button 
+                variant="outline" 
+                onClick={handlers.handleNavigateToGlobalAudit}
+              >
+                View Complete Inventory Audit Trail
+              </Button>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+    </div>
+  );
+}

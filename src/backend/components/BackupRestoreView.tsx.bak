@@ -1,0 +1,267 @@
+'use client'
+import React from 'react'
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet"
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
+import { Textarea } from "@/components/ui/textarea"
+import { Pagination, PaginationContent, PaginationItem, PaginationNext, PaginationPrevious } from "@/components/ui/pagination"
+import type { BackupRestoreState, BackupRestoreHandlers } from '@/backend/hooks/useBackupRestore'
+
+interface Props {
+  state: BackupRestoreState
+  handlers: BackupRestoreHandlers
+}
+
+export const BackupRestoreView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      <header>
+        <div>
+          <h1>Backup & Restore Management</h1>
+          {state.statsLoading ? (
+            <p>Loading stats...</p>
+          ) : state.stats ? (
+            <p>
+              Total Snapshots: {state.stats.total_snapshots} | Last Successful Backup: {state.formatDateTime(state.stats.last_successful_backup_at)}
+            </p>
+          ) : (
+            <p>Stats unavailable</p>
+          )}
+        </div>
+        <div>
+          <Button variant="secondary" onClick={handlers.navigateToAuditLogs}>
+            View Audit Logs
+          </Button>
+          <Dialog open={state.isCreateDialogOpen} onOpenChange={handlers.setIsCreateDialogOpen}>
+            <DialogTrigger asChild>
+              <Button>Create Snapshot</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Create Manual Snapshot</DialogTitle>
+                <DialogDescription>
+                  Start a manual database backup. You can provide optional notes to identify this snapshot later.
+                </DialogDescription>
+              </DialogHeader>
+              <Textarea 
+                placeholder="Enter notes (optional)" 
+                value={state.createNotes}
+                onChange={(e) => handlers.setCreateNotes(e.target.value)}
+                disabled={state.isCreating}
+              />
+              <DialogFooter>
+                <Button variant="outline" onClick={() => handlers.setIsCreateDialogOpen(false)} disabled={state.isCreating}>Cancel</Button>
+                <Button onClick={handlers.submitCreateSnapshot} disabled={state.isCreating}>Confirm</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </header>
+
+      <section>
+        <Alert>
+          <AlertTitle>Backup Policy & System Integrity</AlertTitle>
+          <AlertDescription>
+            All restore operations are strictly manual and inherently destructive. Restoring a snapshot will irrevocably overwrite current database data and immediately disconnect all active users.
+          </AlertDescription>
+        </Alert>
+      </section>
+
+      <section>
+        <div>
+          <Input 
+            placeholder="Search Snapshot Code" 
+            value={state.localKeyword}
+            onChange={handlers.handleSearchChange}
+            onCompositionStart={handlers.handleSearchCompositionStart}
+            onCompositionEnd={handlers.handleSearchCompositionEnd}
+          />
+          <input 
+            type="date" 
+            value={state.filters.start_date || ''} 
+            onChange={(e) => handlers.handleDateChange('start_date', e.target.value)} 
+          />
+          <input 
+            type="date" 
+            value={state.filters.end_date || ''} 
+            onChange={(e) => handlers.handleDateChange('end_date', e.target.value)} 
+          />
+          <Select value={state.filters.status || 'ALL'} onValueChange={handlers.handleStatusChange}>
+            <SelectTrigger>
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Statuses</SelectItem>
+              <SelectItem value="PENDING">{state.STATUS_LABELS.PENDING}</SelectItem>
+              <SelectItem value="SUCCESS">{state.STATUS_LABELS.SUCCESS}</SelectItem>
+              <SelectItem value="FAILED">{state.STATUS_LABELS.FAILED}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {state.listLoading ? (
+          <p>Loading snapshots...</p>
+        ) : state.list.length === 0 ? (
+          <p>No snapshots found.</p>
+        ) : (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Snapshot Code</TableHead>
+                  <TableHead>Created At</TableHead>
+                  <TableHead>Created By</TableHead>
+                  <TableHead>File Size</TableHead>
+                  <TableHead>Notes</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {state.list.map((item) => (
+                  <TableRow key={item.snapshot_id}>
+                    <TableCell>
+                      <Button variant="link" onClick={() => handlers.navigateToSnapshot(item.snapshot_id)}>
+                        {item.snapshot_code}
+                      </Button>
+                    </TableCell>
+                    <TableCell>{state.formatDateTime(item.created_at)}</TableCell>
+                    <TableCell>{item.created_by_name || 'System'}</TableCell>
+                    <TableCell>{state.formatBytes(item.snapshot_file_size)}</TableCell>
+                    <TableCell>{item.snapshot_notes || '-'}</TableCell>
+                    <TableCell>
+                      <Badge variant={item.snapshot_status === 'SUCCESS' ? 'default' : item.snapshot_status === 'FAILED' ? 'destructive' : 'secondary'}>
+                        {state.STATUS_LABELS[item.snapshot_status]}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Button variant="ghost" onClick={() => handlers.navigateToSnapshot(item.snapshot_id)}>
+                        Details
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <Pagination>
+              <PaginationContent>
+                <PaginationItem>
+                  <PaginationPrevious 
+                    onClick={() => state.filters.page > 1 && handlers.handlePageChange(state.filters.page - 1)} 
+                    aria-disabled={state.filters.page <= 1}
+                  />
+                </PaginationItem>
+                <PaginationItem>
+                  <span>Page {state.filters.page} of {state.totalPages || 1} (Total {state.total})</span>
+                </PaginationItem>
+                <PaginationItem>
+                  <PaginationNext 
+                    onClick={() => state.filters.page < state.totalPages && handlers.handlePageChange(state.filters.page + 1)} 
+                    aria-disabled={state.filters.page >= state.totalPages}
+                  />
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
+          </>
+        )}
+      </section>
+
+      <Sheet open={state.isSheetOpen} onOpenChange={(open) => !open && handlers.closeSheet()}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Snapshot Details</SheetTitle>
+            <SheetDescription>
+              View metadata and execute restore procedures.
+            </SheetDescription>
+          </SheetHeader>
+          
+          {state.detailLoading ? (
+            <p>Loading details...</p>
+          ) : !state.detailData ? (
+            <p>Details unavailable.</p>
+          ) : (
+            <article>
+              <div>
+                <h2>{state.detailData.snapshot_code}</h2>
+                <Badge variant={state.detailData.snapshot_status === 'SUCCESS' ? 'default' : state.detailData.snapshot_status === 'FAILED' ? 'destructive' : 'secondary'}>
+                  {state.STATUS_LABELS[state.detailData.snapshot_status]}
+                </Badge>
+              </div>
+
+              <section>
+                <h3>Metadata</h3>
+                <Card>
+                  <CardContent>
+                    <dl>
+                      <dt>File Name</dt>
+                      <dd>{state.detailData.snapshot_file_name || '-'}</dd>
+                      
+                      <dt>File Size</dt>
+                      <dd>{state.formatBytes(state.detailData.snapshot_file_size)}</dd>
+                      
+                      <dt>Creation Date & Time</dt>
+                      <dd>{state.formatDateTime(state.detailData.created_at)}</dd>
+                      
+                      <dt>Operator</dt>
+                      <dd>{state.detailData.created_by_name || 'System'}</dd>
+                    </dl>
+                    <div>
+                      <strong>Notes:</strong>
+                      <p>{state.detailData.snapshot_notes || 'No notes provided.'}</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              </section>
+
+              <section>
+                <h3>Audit Trail Preview</h3>
+                <Button variant="outline" onClick={handlers.navigateToSnapshotAudit}>
+                  View full audit log for this snapshot
+                </Button>
+              </section>
+
+              <section>
+                <Alert variant="destructive">
+                  <AlertTitle>Critical Operation</AlertTitle>
+                  <AlertDescription>
+                    Executing a restore will irrevocably overwrite current active data. All active system users will be disconnected.
+                  </AlertDescription>
+                </Alert>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Restore Confirmation</CardTitle>
+                    <CardDescription>
+                      To proceed, type the snapshot code exactly as shown: <strong>{state.detailData.snapshot_code}</strong>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <Input 
+                      placeholder="Type snapshot code here" 
+                      value={state.restoreConfirmCode}
+                      onChange={handlers.handleRestoreCodeChange}
+                      disabled={state.detailData.snapshot_status !== 'SUCCESS' || state.isRestoring}
+                    />
+                    <Button 
+                      variant="destructive" 
+                      disabled={state.isRestoreDisabled} 
+                      onClick={handlers.submitRestoreSnapshot}
+                    >
+                      Initiate Restore
+                    </Button>
+                  </CardContent>
+                </Card>
+              </section>
+            </article>
+          )}
+        </SheetContent>
+      </Sheet>
+    </main>
+  )
+}

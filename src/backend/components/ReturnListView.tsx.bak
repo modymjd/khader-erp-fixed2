@@ -1,0 +1,227 @@
+'use client'
+
+import React from 'react'
+import type { ReturnType, ReturnStatus } from '@/backend/actions/ReturnList'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import type { ReturnListState, ReturnListHandlers } from '@/backend/hooks/useReturnList'
+
+interface Props {
+  state: ReturnListState
+  handlers: ReturnListHandlers
+}
+
+export const ReturnListView = ({ state, handlers }: Props) => {
+  return (
+    <main>
+      {/* 1. Header & Overview Section */}
+      <header>
+        <section>
+          <span>Pending Drafts: {state.pendingDrafts}</span>
+          <span>Processed Impact: ${state.processedImpact.toFixed(2)}</span>
+          <span>Total Volume: {state.totalVolume}</span>
+        </section>
+
+        <section>
+          <Select onValueChange={handlers.handleCreateReturn}>
+            <SelectTrigger>
+              <SelectValue placeholder="Create Return" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="CUSTOMER_RETURN">{state.TYPE_LABELS['CUSTOMER_RETURN']}</SelectItem>
+              <SelectItem value="SUPPLIER_RETURN">{state.TYPE_LABELS['SUPPLIER_RETURN']}</SelectItem>
+              <SelectItem value="INTERNAL_RETURN">{state.TYPE_LABELS['INTERNAL_RETURN']}</SelectItem>
+            </SelectContent>
+          </Select>
+        </section>
+      </header>
+
+      {/* 2. Command & Filter Interface Section */}
+      <section>
+        <div>
+          <Input
+            placeholder="Search Return ID, Source Ref..."
+            value={state.localKeyword}
+            onChange={handlers.handleSearchChange}
+            onCompositionStart={handlers.handleCompositionStart}
+            onCompositionEnd={handlers.handleCompositionEnd}
+          />
+        </div>
+
+        <div>
+          <Select
+            value={state.filters.type || ''}
+            onValueChange={(val) => handlers.handleFilterChange('type', val as ReturnType)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select Type" />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(state.TYPE_LABELS).map(([key, label]) => (
+                <SelectItem key={key} value={key}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <Select
+            value={state.filters.status || ''}
+            onValueChange={(val) => handlers.handleFilterChange('status', val as ReturnStatus)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select Status" />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(state.STATUS_LABELS).map(([key, label]) => (
+                <SelectItem key={key} value={key}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <Input
+            type="date"
+            placeholder="Start Date"
+            value={state.filters.startDate || ''}
+            onChange={(e) => handlers.handleFilterChange('startDate', e.target.value)}
+          />
+        </div>
+
+        <div>
+          <Input
+            type="date"
+            placeholder="End Date"
+            value={state.filters.endDate || ''}
+            onChange={(e) => handlers.handleFilterChange('endDate', e.target.value)}
+          />
+        </div>
+
+        <div>
+          <Button variant="outline" onClick={handlers.handleClearFilters}>
+            Clear Filters
+          </Button>
+        </div>
+      </section>
+
+      {/* 3. Core Data Matrix Section */}
+      <section>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Return ID</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Source Ref</TableHead>
+              <TableHead>Items & Qty</TableHead>
+              <TableHead>Financial Impact</TableHead>
+              <TableHead>Return Date</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {state.loading ? (
+              <TableRow>
+                <TableCell colSpan={8}>Loading data...</TableCell>
+              </TableRow>
+            ) : state.list.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8}>No return records found.</TableCell>
+              </TableRow>
+            ) : (
+              state.list.map((item) => (
+                <TableRow key={item.returndoc_id}>
+                  <TableCell>{item.returndoc_returnCode}</TableCell>
+                  <TableCell>{state.TYPE_LABELS[item.returndoc_type]}</TableCell>
+                  <TableCell>{item.returndoc_sourceReference}</TableCell>
+                  <TableCell>
+                    {item.returndoc_itemsDescription} (Qty: {item.returndoc_totalQuantity})
+                  </TableCell>
+                  <TableCell>${item.returndoc_financialImpact.toFixed(2)}</TableCell>
+                  <TableCell>
+                    {new Date(item.returndoc_returnDate).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell>{state.STATUS_LABELS[item.returndoc_status]}</TableCell>
+                  <TableCell>
+                    <Button variant="ghost" onClick={() => handlers.handleViewDetail(item.returndoc_id)}>
+                      View
+                    </Button>
+                    {item.returndoc_status === 'DRAFT' && (
+                      <Button variant="ghost" onClick={() => handlers.handleViewDetail(item.returndoc_id)}>
+                        Edit
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </section>
+
+      {/* 4. Pagination & Footer Section */}
+      <footer>
+        <section>
+          <span>
+            Total: {state.total} records
+          </span>
+        </section>
+        <section>
+          <Select
+            value={state.pageSize.toString()}
+            onValueChange={handlers.handlePageSizeChange}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Rows per page" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="10">10 / page</SelectItem>
+              <SelectItem value="20">20 / page</SelectItem>
+              <SelectItem value="50">50 / page</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button
+            variant="outline"
+            disabled={state.page <= 1}
+            onClick={() => handlers.handlePageChange(state.page - 1)}
+          >
+            Previous
+          </Button>
+
+          <span>
+            Page {state.page} of {state.totalPages || 1}
+          </span>
+
+          <Button
+            variant="outline"
+            disabled={state.page >= state.totalPages}
+            onClick={() => handlers.handlePageChange(state.page + 1)}
+          >
+            Next
+          </Button>
+        </section>
+      </footer>
+    </main>
+  )
+}

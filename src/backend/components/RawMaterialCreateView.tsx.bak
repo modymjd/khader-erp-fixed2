@@ -1,0 +1,229 @@
+'use client'
+import React from 'react'
+import type { RawMaterialCreateState, RawMaterialCreateHandlers } from '@/backend/hooks/useRawMaterialCreate'
+
+interface Props {
+  state: RawMaterialCreateState
+  handlers: RawMaterialCreateHandlers
+}
+
+export const RawMaterialCreateView = ({ state, handlers }: Props) => {
+  const { 
+    form, 
+    isSubmitting, 
+    suppliers, 
+    materialTypes, 
+    measurementUnits, 
+    supplierSnapshot, 
+    isSnapshotLoading, 
+    totalAssetValue,
+    supplierStatusLabels 
+  } = state;
+
+  return (
+    <main>
+      <header>
+        <div>
+          <span>Inventory</span>
+          <span> / </span>
+          <span>Raw Materials</span>
+          <span> / </span>
+          <span>Create New</span>
+        </div>
+        <h1>Create Raw Material</h1>
+        <menu>
+          <button 
+            type="button" 
+            disabled={isSubmitting} 
+            onClick={handlers.handleCancel}
+          >
+            Cancel
+          </button>
+          <button 
+            type="button" 
+            disabled={isSubmitting} 
+            onClick={() => handlers.handleActionCreate('save_and_add')}
+          >
+            Save & Add Another
+          </button>
+          <button 
+            type="button" 
+            disabled={isSubmitting || !form.supplierId} 
+            onClick={() => handlers.handleActionCreate('save_and_keep_supplier')}
+          >
+            Save & Add Similar (Keep Supplier)
+          </button>
+          <button 
+            type="button" 
+            disabled={isSubmitting} 
+            onClick={() => handlers.handleActionCreate('save')}
+          >
+            Create Material
+          </button>
+        </menu>
+      </header>
+
+      <article>
+        {/* Left Column: Form */}
+        <section>
+          <fieldset disabled={isSubmitting}>
+            <legend>Basic Information</legend>
+            <div>
+              <label htmlFor="materialName">Material Name</label>
+              <input 
+                id="materialName"
+                type="text" 
+                value={form.name} 
+                onChange={(e) => handlers.handleFormChange('name', e.target.value)} 
+                placeholder="Enter material name"
+              />
+            </div>
+            <div>
+              <label htmlFor="materialType">Material Type</label>
+              <input 
+                id="materialType"
+                type="text" 
+                list="materialTypeOptions"
+                value={form.materialType} 
+                onChange={(e) => handlers.handleFormChange('materialType', e.target.value)} 
+                placeholder="Select or enter new type"
+              />
+              <datalist id="materialTypeOptions">
+                {materialTypes.map((type) => (
+                  <option key={type} value={type} />
+                ))}
+              </datalist>
+            </div>
+            <div>
+              <label htmlFor="measurementUnit">Measurement Unit</label>
+              <input 
+                id="measurementUnit"
+                type="text" 
+                list="measurementUnitOptions"
+                value={form.measurementUnit} 
+                onChange={(e) => handlers.handleFormChange('measurementUnit', e.target.value)} 
+                placeholder="e.g. kg, liters, pcs"
+              />
+              <datalist id="measurementUnitOptions">
+                {measurementUnits.map((unit) => (
+                  <option key={unit} value={unit} />
+                ))}
+              </datalist>
+            </div>
+          </fieldset>
+
+          <fieldset disabled={isSubmitting}>
+            <legend>Inventory & Thresholds</legend>
+            <div>
+              <label htmlFor="quantity">Opening Quantity</label>
+              <input 
+                id="quantity"
+                type="number" 
+                min="0"
+                step="0.001"
+                value={form.quantity} 
+                onChange={(e) => handlers.handleFormChange('quantity', e.target.value)} 
+                placeholder="0.000"
+              />
+            </div>
+            <div>
+              <label htmlFor="threshold">Low-Stock Threshold</label>
+              <input 
+                id="threshold"
+                type="number" 
+                min="0"
+                step="0.001"
+                value={form.threshold} 
+                onChange={(e) => handlers.handleFormChange('threshold', e.target.value)} 
+                placeholder="0.000"
+              />
+            </div>
+          </fieldset>
+
+          <fieldset disabled={isSubmitting}>
+            <legend>Procurement & Costing</legend>
+            <div>
+              <label htmlFor="supplier">Supplier</label>
+              <select 
+                id="supplier"
+                value={form.supplierId} 
+                onChange={(e) => handlers.handleFormChange('supplierId', e.target.value)}
+              >
+                <option value="">Select a supplier (Optional)</option>
+                {suppliers.map((supplier) => (
+                  <option key={supplier.supplier_id} value={supplier.supplier_id}>
+                    {supplier.supplier_code} - {supplier.supplier_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="unitPrice">Unit Price</label>
+              <input 
+                id="unitPrice"
+                type="number" 
+                min="0"
+                step="0.01"
+                value={form.unitPrice} 
+                onChange={(e) => handlers.handleFormChange('unitPrice', e.target.value)} 
+                placeholder="0.00"
+              />
+            </div>
+          </fieldset>
+        </section>
+
+        {/* Right Column: Previews */}
+        <aside>
+          <section>
+            <h2>Opening Valuation Summary</h2>
+            <dl>
+              <dt>Computed Quantity</dt>
+              <dd>{parseFloat(form.quantity) || 0} {form.measurementUnit}</dd>
+              <dt>Computed Unit Price</dt>
+              <dd>{parseFloat(form.unitPrice) || 0}</dd>
+            </dl>
+            <hr />
+            <div>
+              <strong>Total Asset Value</strong>
+              <span>{totalAssetValue}</span>
+            </div>
+            <p>
+              Note: Saving with an opening quantity greater than 0 will automatically generate an 
+              <code>OPENING_BALANCE</code> inventory movement record to maintain audit consistency.
+            </p>
+          </section>
+
+          {form.supplierId && (
+            <section>
+              <h2>Supplier Details</h2>
+              {isSnapshotLoading ? (
+                <p>Loading supplier details...</p>
+              ) : supplierSnapshot ? (
+                <>
+                  <dl>
+                    <dt>Supplier Code</dt>
+                    <dd>{supplierSnapshot.supplier_code}</dd>
+                    
+                    <dt>Status</dt>
+                    <dd>{supplierStatusLabels[supplierSnapshot.supplier_status]}</dd>
+                    
+                    <dt>Outstanding Balance</dt>
+                    <dd>{supplierSnapshot.supplier_outstandingBalance.toFixed(2)}</dd>
+                  </dl>
+                  <button 
+                    type="button"
+                    onClick={handlers.handleViewSupplierInventory}
+                  >
+                    View Supplier Materials Inventory
+                  </button>
+                </>
+              ) : (
+                <p>Supplier information could not be loaded.</p>
+              )}
+            </section>
+          )}
+        </aside>
+      </article>
+    </main>
+  );
+}

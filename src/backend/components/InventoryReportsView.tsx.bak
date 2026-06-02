@@ -1,0 +1,332 @@
+'use client'
+
+import React from 'react'
+import type { InventoryReportsState, InventoryReportsHandlers } from '@/backend/hooks/useInventoryReports'
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card'
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table'
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog'
+import type { InventoryItemType } from '@/backend/actions/InventoryReports'
+
+interface Props {
+  state: InventoryReportsState
+  handlers: InventoryReportsHandlers
+}
+
+export const InventoryReportsView = ({ state, handlers }: Props) => {
+  const renderLoading = () => (
+    <Card>
+      <CardContent>
+        <p>Loading data, please wait...</p>
+      </CardContent>
+    </Card>
+  )
+
+  const renderEmptyTable = (columns: number) => (
+    <TableRow>
+      <TableCell colSpan={columns}>No data available</TableCell>
+    </TableRow>
+  )
+
+  return (
+    <main>
+      {/* Filters Section */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Global Filters & Controls</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div>
+              <fieldset>
+                <legend>Item Type Filter</legend>
+                <Select 
+                  value={state.formFields.itemType} 
+                  onValueChange={(val) => handlers.handleFormFieldChange('itemType', val)}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select Category" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">All Categories</SelectItem>
+                    <SelectItem value="RAW_MATERIAL">{state.itemTypeLabels['RAW_MATERIAL']}</SelectItem>
+                    <SelectItem value="FINAL_PRODUCT">{state.itemTypeLabels['FINAL_PRODUCT']}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button onClick={handlers.handleApplyTypeFilter}>Apply Type</Button>
+              </fieldset>
+
+              <fieldset>
+                <legend>Date Range Filter</legend>
+                <Input 
+                  type="date" 
+                  value={state.formFields.startDate} 
+                  onChange={(e) => handlers.handleFormFieldChange('startDate', e.target.value)} 
+                />
+                <Input 
+                  type="date" 
+                  value={state.formFields.endDate} 
+                  onChange={(e) => handlers.handleFormFieldChange('endDate', e.target.value)} 
+                />
+                <Button onClick={handlers.handleApplyDateFilter}>Apply Dates</Button>
+                <Button variant="outline" onClick={handlers.handleClearFilters}>Clear</Button>
+              </fieldset>
+
+              <Dialog open={state.isExportDialogOpen} onOpenChange={handlers.setIsExportDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="default">Export Data</Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Export Inventory Report</DialogTitle>
+                    <DialogDescription>Select format to generate report</DialogDescription>
+                  </DialogHeader>
+                  <div>
+                    <Select value={state.exportFormat} onValueChange={handlers.setExportFormat}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Format" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="CSV">CSV Spreadsheet</SelectItem>
+                        <SelectItem value="PDF">PDF Document</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <DialogFooter>
+                    <DialogClose asChild>
+                      <Button variant="outline">Cancel</Button>
+                    </DialogClose>
+                    <Button onClick={handlers.handleExportData}>Download</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* KPI Section */}
+      <section>
+        {state.isLoading || !state.kpis ? (
+          renderLoading()
+        ) : (
+          <div>
+            <Card>
+              <CardHeader>
+                <CardTitle>Total Inventory Value</CardTitle>
+                <CardDescription>Raw: {state.kpis.raw_material_value} | Final: {state.kpis.final_product_value}</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p>{state.kpis.total_inventory_value}</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Active Low-Stock Alerts</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p>{state.kpis.active_low_stock_count}</p>
+                {state.kpis.active_low_stock_count > 0 ? <Badge variant="destructive">Critical</Badge> : <Badge variant="default">Healthy</Badge>}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Aging / Non-Moving Items</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p>{state.kpis.aging_items_count}</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Total Transactions</CardTitle>
+                <CardDescription>Volume in selected period</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <p>{state.kpis.total_transactions}</p>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </section>
+
+      {/* Analytics Grid Section */}
+      <section>
+        <div>
+          {/* Movement Trend Table */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Movement Volume Over Time</CardTitle>
+              <CardDescription>Inbound vs Outbound tracking</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {state.isLoading || !state.trends ? (
+                renderLoading()
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Inbound Volume</TableHead>
+                      <TableHead>Outbound Volume</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {state.trends.length === 0 ? renderEmptyTable(3) : state.trends.map((trend) => (
+                      <TableRow key={trend.date}>
+                        <TableCell>{trend.date}</TableCell>
+                        <TableCell>{trend.inbound_volume}</TableCell>
+                        <TableCell>{trend.outbound_volume}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Asset Allocation Table */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Asset Allocation</CardTitle>
+              <CardDescription>Composition of items by total value</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {state.isLoading || !state.allocations ? (
+                renderLoading()
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Total Value</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {state.allocations.length === 0 ? renderEmptyTable(3) : state.allocations.map((alloc, idx) => (
+                      <TableRow key={`${alloc.item_type}-${alloc.category_name}-${idx}`}>
+                        <TableCell>{alloc.category_name}</TableCell>
+                        <TableCell>{state.itemTypeLabels[alloc.item_type as InventoryItemType]}</TableCell>
+                        <TableCell>{alloc.total_value}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+
+      {/* Actionable Data Matrices Section */}
+      <section>
+        <div>
+          {/* Left Panel: Low-Stock Alerts */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Critical Low-Stock Thresholds</CardTitle>
+              <Button variant="outline" size="sm" onClick={handlers.navigateToRawMaterials}>
+                View Raw Materials
+              </Button>
+              <Button variant="outline" size="sm" onClick={handlers.navigateToFinalProducts}>
+                View Final Products
+              </Button>
+            </CardHeader>
+            <CardContent>
+              {state.isLoading || !state.lowStockAlerts ? (
+                renderLoading()
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Code & Name</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Current Qty</TableHead>
+                      <TableHead>Threshold</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {state.lowStockAlerts.length === 0 ? renderEmptyTable(6) : state.lowStockAlerts.map((alert) => (
+                      <TableRow key={`alert-${alert.item_id}`}>
+                        <TableCell>{alert.item_code} - {alert.item_name}</TableCell>
+                        <TableCell>{state.itemTypeLabels[alert.item_type as InventoryItemType]} ({alert.category || 'N/A'})</TableCell>
+                        <TableCell>{alert.current_quantity}</TableCell>
+                        <TableCell>{alert.threshold_limit}</TableCell>
+                        <TableCell>
+                          <Badge variant="destructive">Deficit</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Button 
+                            size="sm" 
+                            variant="secondary" 
+                            onClick={() => handlers.navigateToMovementLog({ item_id: alert.item_id, item_type: alert.item_type as InventoryItemType })}
+                          >
+                            Log
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Right Panel: Aging & Non-moving Items */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Inactive Inventory Identification</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {state.isLoading || !state.agingItems ? (
+                renderLoading()
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Code & Name</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Stock</TableHead>
+                      <TableHead>Last Movement</TableHead>
+                      <TableHead>Days Idle</TableHead>
+                      <TableHead>Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {state.agingItems.length === 0 ? renderEmptyTable(6) : state.agingItems.map((item) => (
+                      <TableRow key={`aging-${item.item_id}`}>
+                        <TableCell>{item.item_code} - {item.item_name}</TableCell>
+                        <TableCell>{state.itemTypeLabels[item.item_type as InventoryItemType]} ({item.category || 'N/A'})</TableCell>
+                        <TableCell>{item.current_quantity}</TableCell>
+                        <TableCell>{item.last_movement_date ? item.last_movement_date.split('T')[0] : 'Never'}</TableCell>
+                        <TableCell>{item.days_idle > 990 ? '99+' : item.days_idle}</TableCell>
+                        <TableCell>
+                          <Button 
+                            size="sm" 
+                            variant="secondary"
+                            onClick={() => handlers.navigateToMovementLog({ item_id: item.item_id, item_type: item.item_type as InventoryItemType })}
+                          >
+                            Audit Trail
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </section>
+    </main>
+  )
+}

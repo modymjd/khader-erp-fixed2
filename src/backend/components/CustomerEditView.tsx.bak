@@ -1,0 +1,225 @@
+'use client'
+
+import React from 'react';
+import type { 
+  CustomerStatus, 
+  CustomerPaymentStatus
+} from '@/backend/actions/CustomerEdit';
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Label } from "@/components/ui/label"
+import type { CustomerEditState, CustomerEditHandlers } from '@/backend/hooks/useCustomerEdit'
+
+// ===== Enums Mapping =====
+const STATUS_LABELS: Record<CustomerStatus, string> = {
+  ACTIVE: 'Active',
+  INACTIVE: 'Inactive',
+};
+
+const PAYMENT_STATUS_LABELS: Record<CustomerPaymentStatus, string> = {
+  FULLY_PAID: 'Fully Paid',
+  PARTIALLY_PAID: 'Partially Paid',
+  UNPAID: 'Unpaid',
+};
+
+interface Props {
+  state: CustomerEditState;
+  handlers: CustomerEditHandlers;
+}
+
+export const CustomerEditView = ({ state, handlers }: Props) => {
+  const { isPageLoading, isSaving, isError, customerInfo, categories, form } = state;
+  const { handleFormFieldChange, handleDiscard, handleSave } = handlers;
+
+  if (isPageLoading) {
+    return (
+      <div>
+        <span>Loading customer data...</span>
+      </div>
+    );
+  }
+
+  if (isError || !customerInfo) {
+    return (
+      <div>
+        <h2>Error Loading Customer</h2>
+        <p>Could not load the requested customer data. It might have been deleted or you lack permissions.</p>
+        <Button onClick={handleDiscard}>Return to Customer List</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {/* 1. Global Page Header Context */}
+      <header>
+        <div>
+          <h1>Edit Customer Profile</h1>
+          <span>{customerInfo.customer_code}</span>
+          <span>{STATUS_LABELS[customerInfo.customer_status]}</span>
+        </div>
+        <div>
+          <Button variant="outline" disabled={isSaving} onClick={handleDiscard}>
+            Discard Changes
+          </Button>
+          <Button disabled={isSaving} onClick={handleSave}>
+            Save Configurations
+          </Button>
+        </div>
+      </header>
+
+      {/* 2. Main Content Container */}
+      <main>
+        {/* Column A: Master Data Form */}
+        <section>
+          <fieldset>
+            <legend>Basic Information</legend>
+            <div>
+              <Label>Customer Name</Label>
+              <Input 
+                value={form.customer_name} 
+                onChange={(e) => handleFormFieldChange('customer_name', e.target.value)} 
+                disabled={isSaving}
+                placeholder="Enter customer name"
+              />
+            </div>
+            <div>
+              <Label>Category</Label>
+              <Select 
+                value={form.customer_category} 
+                onValueChange={(v) => handleFormFieldChange('customer_category', v)}
+                disabled={isSaving}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select or leave empty" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {cat}
+                    </SelectItem>
+                  ))}
+                  {form.customer_category && !categories.includes(form.customer_category) && (
+                    <SelectItem value={form.customer_category}>
+                      {form.customer_category}
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Contact Credentials</legend>
+            <div>
+              <Label>Phone Number</Label>
+              <Input 
+                value={form.customer_phone} 
+                onChange={(e) => handleFormFieldChange('customer_phone', e.target.value)} 
+                disabled={isSaving}
+              />
+            </div>
+            <div>
+              <Label>Email Address</Label>
+              <Input 
+                type="email"
+                value={form.customer_email} 
+                onChange={(e) => handleFormFieldChange('customer_email', e.target.value)} 
+                disabled={isSaving}
+              />
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Physical Address</legend>
+            <div>
+              <Label>Address</Label>
+              <Textarea 
+                value={form.customer_address} 
+                onChange={(e) => handleFormFieldChange('customer_address', e.target.value)} 
+                disabled={isSaving}
+              />
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Internal Notes</legend>
+            <div>
+              <Label>Notes</Label>
+              <Textarea 
+                value={form.customer_notes} 
+                onChange={(e) => handleFormFieldChange('customer_notes', e.target.value)} 
+                disabled={isSaving}
+              />
+              <p>Strictly for internal ERP users. Not visible on customer invoices.</p>
+            </div>
+          </fieldset>
+        </section>
+
+        {/* Column B: Status Control & Contextual Data */}
+        <aside>
+          <fieldset>
+            <legend>Account State</legend>
+            <Label>Customer Status</Label>
+            <RadioGroup 
+              value={form.customer_status} 
+              onValueChange={(v: CustomerStatus) => handleFormFieldChange('customer_status', v)}
+              disabled={isSaving}
+            >
+              <div>
+                <RadioGroupItem value="ACTIVE" id="status-active" />
+                <Label htmlFor="status-active">{STATUS_LABELS['ACTIVE']}</Label>
+              </div>
+              <div>
+                <RadioGroupItem value="INACTIVE" id="status-inactive" />
+                <Label htmlFor="status-inactive">{STATUS_LABELS['INACTIVE']}</Label>
+              </div>
+            </RadioGroup>
+            
+            {form.customer_status === 'INACTIVE' && (
+              <div>
+                <strong>Warning:</strong> Setting the status to INACTIVE immediately blocks the creation of new sales orders, but guarantees that all historical orders, payments, and existing debt calculations remain entirely unaffected and preserved.
+              </div>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend>Current Financial Snapshot</legend>
+            <p>Data derived from latest transactions. Non-editable in this module.</p>
+            <div>
+              <Label>Payment Status</Label>
+              <span>{PAYMENT_STATUS_LABELS[customerInfo.customer_payment_status]}</span>
+            </div>
+            <div>
+              <Label>Remaining Balance / Debt</Label>
+              <span>{customerInfo.customer_remaining_balance}</span>
+            </div>
+            <div>
+              <Label>Total Sales Value</Label>
+              <span>{customerInfo.customer_total_sales_value}</span>
+            </div>
+            <div>
+              <Label>Total Paid</Label>
+              <span>{customerInfo.customer_total_paid}</span>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>System Records</legend>
+            <div>
+              <Label>Profile Created At</Label>
+              <span>{new Date(customerInfo.customer_created_at).toLocaleString('en-US')}</span>
+            </div>
+            <div>
+              <Label>Last Updated At</Label>
+              <span>{new Date(customerInfo.customer_updated_at).toLocaleString('en-US')}</span>
+            </div>
+          </fieldset>
+        </aside>
+      </main>
+    </div>
+  );
+};

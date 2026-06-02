@@ -1,0 +1,266 @@
+'use client'
+
+import React from 'react'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import {
+  type RevenueListState,
+  type RevenueListHandlers,
+  REVENUE_SOURCE_TYPE_LABELS,
+  PAYMENT_METHOD_LABELS,
+  PAYMENT_STATUS_LABELS
+} from '@/backend/hooks/useRevenueList'
+import type { RevenueSourceTypeEnum, PaymentStatusEnum, PaymentMethodEnum } from '@/backend/actions/RevenueList'
+
+interface Props {
+  state: RevenueListState
+  handlers: RevenueListHandlers
+}
+
+export const RevenueListView = ({ state, handlers }: Props) => {
+  const {
+    loading,
+    list,
+    total,
+    summary,
+    filters,
+    localKeyword
+  } = state
+
+  const {
+    handleFilterChange,
+    handleClearFilters,
+    handlePageChange,
+    handlePageSizeChange,
+    formatCurrency,
+    formatDate,
+    handleNavigateToAddManual,
+    handleNavigateToOrderDetail,
+    handleKeywordChange,
+    handleCompositionStart,
+    handleCompositionEnd,
+    handleExport
+  } = handlers
+
+  return (
+    <div>
+      <header>
+        <div>
+          <h1>Revenue Management</h1>
+          <span>Last Updated: {new Date().toLocaleTimeString()}</span>
+        </div>
+        <Button onClick={handleNavigateToAddManual}>
+          Add Manual Revenue
+        </Button>
+      </header>
+
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Total Revenue</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {formatCurrency(summary.total_revenue)}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Order Revenue</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {formatCurrency(summary.order_revenue)}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Manual Revenue</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {formatCurrency(summary.manual_revenue)}
+          </CardContent>
+        </Card>
+      </section>
+
+      <section>
+        <div>
+          <Input
+            placeholder="Search by code, ref or description"
+            value={localKeyword}
+            onChange={(e) => handleKeywordChange(e.target.value)}
+            onCompositionStart={handleCompositionStart}
+            onCompositionEnd={(e) => handleCompositionEnd(e.currentTarget.value)}
+          />
+        </div>
+        <div>
+          <label>Start Date</label>
+          <Input
+            type="date"
+            value={filters.startDate}
+            onChange={(e) => handleFilterChange('startDate', e.target.value)}
+          />
+        </div>
+        <div>
+          <label>End Date</label>
+          <Input
+            type="date"
+            value={filters.endDate}
+            onChange={(e) => handleFilterChange('endDate', e.target.value)}
+          />
+        </div>
+        <div>
+          <Select
+            value={filters.sourceType}
+            onValueChange={(val) => handleFilterChange('sourceType', val as RevenueSourceTypeEnum | 'ALL')}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Source Types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Sources</SelectItem>
+              <SelectItem value="ORDER_PAYMENT">{REVENUE_SOURCE_TYPE_LABELS['ORDER_PAYMENT']}</SelectItem>
+              <SelectItem value="MANUAL_REVENUE">{REVENUE_SOURCE_TYPE_LABELS['MANUAL_REVENUE']}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Select
+            value={filters.paymentStatus}
+            onValueChange={(val) => handleFilterChange('paymentStatus', val as PaymentStatusEnum | 'ALL')}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Statuses" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Statuses</SelectItem>
+              <SelectItem value="FULLY_PAID">{PAYMENT_STATUS_LABELS['FULLY_PAID']}</SelectItem>
+              <SelectItem value="PARTIALLY_PAID">{PAYMENT_STATUS_LABELS['PARTIALLY_PAID']}</SelectItem>
+              <SelectItem value="UNPAID">{PAYMENT_STATUS_LABELS['UNPAID']}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Select
+            value={filters.paymentMethod}
+            onValueChange={(val) => handleFilterChange('paymentMethod', val as PaymentMethodEnum | 'ALL')}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="All Methods" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Methods</SelectItem>
+              <SelectItem value="CASH">{PAYMENT_METHOD_LABELS['CASH']}</SelectItem>
+              <SelectItem value="BANK_TRANSFER">{PAYMENT_METHOD_LABELS['BANK_TRANSFER']}</SelectItem>
+              <SelectItem value="CARD">{PAYMENT_METHOD_LABELS['CARD']}</SelectItem>
+              <SelectItem value="CHEQUE">{PAYMENT_METHOD_LABELS['CHEQUE']}</SelectItem>
+              <SelectItem value="MOBILE_WALLET">{PAYMENT_METHOD_LABELS['MOBILE_WALLET']}</SelectItem>
+              <SelectItem value="OTHER">{PAYMENT_METHOD_LABELS['OTHER']}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Button variant="secondary" onClick={handleClearFilters}>
+            Clear Filters
+          </Button>
+          <Button variant="outline" onClick={handleExport}>
+            Export Data
+          </Button>
+        </div>
+      </section>
+
+      <section>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Revenue Code</TableHead>
+              <TableHead>Source Type</TableHead>
+              <TableHead>Source Reference</TableHead>
+              <TableHead>Description</TableHead>
+              <TableHead>Payment Method</TableHead>
+              <TableHead>Payment Status</TableHead>
+              <TableHead>Amount</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={8}>Loading data...</TableCell>
+              </TableRow>
+            ) : list.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8}>No records found matching current filters.</TableCell>
+              </TableRow>
+            ) : (
+              list.map((item) => (
+                <TableRow key={item.revenue_id}>
+                  <TableCell>{formatDate(item.revenue_date)}</TableCell>
+                  <TableCell>{item.revenue_code}</TableCell>
+                  <TableCell>{REVENUE_SOURCE_TYPE_LABELS[item.source_type]}</TableCell>
+                  <TableCell>
+                    {item.order_id ? (
+                      <Button
+                        variant="link"
+                        onClick={() => handleNavigateToOrderDetail(item.order_id!)}
+                      >
+                        {item.source_reference}
+                      </Button>
+                    ) : (
+                      <span>{item.source_reference}</span>
+                    )}
+                  </TableCell>
+                  <TableCell>{item.description}</TableCell>
+                  <TableCell>
+                    {item.payment_method ? PAYMENT_METHOD_LABELS[item.payment_method] : 'N/A'}
+                  </TableCell>
+                  <TableCell>{PAYMENT_STATUS_LABELS[item.payment_status]}</TableCell>
+                  <TableCell>{formatCurrency(item.amount)}</TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+
+        <footer>
+          <div>
+            <span>
+              Showing {(filters.page - 1) * filters.pageSize + (list.length > 0 ? 1 : 0)} to{' '}
+              {Math.min(filters.page * filters.pageSize, total)} of {total} total records
+            </span>
+          </div>
+          <div>
+            <Select value={filters.pageSize.toString()} onValueChange={handlePageSizeChange}>
+              <SelectTrigger>
+                <SelectValue placeholder="Rows per page" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="20">20 per page</SelectItem>
+                <SelectItem value="50">50 per page</SelectItem>
+                <SelectItem value="100">100 per page</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Button
+              variant="outline"
+              disabled={filters.page <= 1}
+              onClick={() => handlePageChange(filters.page - 1)}
+            >
+              Previous Page
+            </Button>
+            <span> Page {filters.page} </span>
+            <Button
+              variant="outline"
+              disabled={filters.page * filters.pageSize >= total}
+              onClick={() => handlePageChange(filters.page + 1)}
+            >
+              Next Page
+            </Button>
+          </div>
+        </footer>
+      </section>
+    </div>
+  )
+}

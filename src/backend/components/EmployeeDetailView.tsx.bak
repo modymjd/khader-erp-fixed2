@@ -1,0 +1,390 @@
+'use client'
+
+import React from 'react'
+import {
+  Card,
+  CardHeader,
+  CardTitle,
+  CardContent,
+  CardDescription,
+  CardFooter
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import type { EmployeeDetailState, EmployeeDetailHandlers } from '@/backend/hooks/useEmployeeDetail';
+
+interface Props {
+  state: EmployeeDetailState;
+  handlers: EmployeeDetailHandlers;
+}
+
+export const EmployeeDetailView = ({ state, handlers }: Props) => {
+  const { 
+    detail, 
+    kpi, 
+    attendanceData, 
+    payrollData, 
+    loadingDetail, 
+    loadingKpi, 
+    loadingAttendance, 
+    loadingPayroll, 
+    attendancePage, 
+    payrollPage, 
+    pageSize,
+    showSensitive, 
+    statusDialogOpen, 
+    targetStatus, 
+    updatingStatus, 
+    isInactiveOrTerminated,
+    labels 
+  } = state;
+
+  if (loadingDetail && !detail) {
+    return <div>Loading employee profile...</div>;
+  }
+
+  if (!detail) {
+    return <div>Employee profile not found or empty.</div>;
+  }
+
+  return (
+    <div>
+      {/* Warning Banner */}
+      {isInactiveOrTerminated && (
+        <Alert variant="destructive">
+          <AlertTitle>Warning</AlertTitle>
+          <AlertDescription>
+            This employee is currently {labels.employeeStatus[detail.employee_status]}. 
+            Attendance check-ins and new payroll generation are locked.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* Page Header Area */}
+      <header>
+        <div>
+          <span>{detail.employee_code}</span>
+          <span> - </span>
+          <span>{detail.employee_fullName}</span>
+          <Badge variant={detail.employee_status === 'ACTIVE' ? 'default' : 'secondary'}>
+            {labels.employeeStatus[detail.employee_status]}
+          </Badge>
+        </div>
+        <div>
+          <Button onClick={handlers.handleEditProfile}>Edit Profile</Button>
+          <Button variant="outline" onClick={handlers.handleDownloadQr}>Download QR</Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline">More Actions</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onClick={() => handlers.handleOpenStatusDialog('ACTIVE')} disabled={detail.employee_status === 'TERMINATED'}>
+                Mark as Active
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handlers.handleOpenStatusDialog('ON_LEAVE')} disabled={detail.employee_status === 'TERMINATED'}>
+                Mark as On Leave
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handlers.handleOpenStatusDialog('INACTIVE')} disabled={detail.employee_status === 'TERMINATED'}>
+                Suspend / Inactive
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handlers.handleOpenStatusDialog('TERMINATED')} disabled={detail.employee_status === 'TERMINATED'}>
+                Terminate
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+
+      {/* Main Layout Architecture */}
+      <main>
+        {/* Left Column: Core Identity & HR Records */}
+        <section>
+          {/* Identity Card */}
+          <Card>
+            <CardHeader>
+              <Avatar>
+                <AvatarImage src={detail.employee_profileImageUrl || undefined} />
+                <AvatarFallback>{detail.employee_fullName.substring(0, 2).toUpperCase()}</AvatarFallback>
+              </Avatar>
+              <CardTitle>{detail.employee_fullName}</CardTitle>
+              <CardDescription>{detail.employee_position}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <p>Department: {detail.employee_department}</p>
+              <p>National ID: {detail.employee_nationalId}</p>
+            </CardContent>
+          </Card>
+
+          {/* QR Check-in Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Attendance QR Code</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div>[ QR Data: {detail.employee_qrCode} ]</div>
+              <p>Employee Code: {detail.employee_code}</p>
+            </CardContent>
+          </Card>
+
+          {/* Employment & Compensation Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                Employment & Compensation
+                <Button variant="ghost" size="icon" onClick={handlers.handleToggleSensitiveData}>
+                  {showSensitive ? 'Hide' : 'Show'}
+                </Button>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p>Hire Date: {handlers.extractDate(detail.employee_hireDate)}</p>
+              <p>Base Salary: {handlers.formatCurrency(detail.employee_baseSalary)}</p>
+              <p>Allowances: {handlers.formatCurrency(detail.employee_allowances)}</p>
+              <p>Target Compensation: {handlers.formatCurrency(detail.employee_totalTargetCompensation)}</p>
+            </CardContent>
+          </Card>
+
+          {/* Contact & Emergency Block */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Contact Information</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p>Phone: {detail.employee_phoneNumber || '-'}</p>
+              <p>Address: {detail.employee_address || '-'}</p>
+              <hr />
+              <h4>Emergency Contact</h4>
+              <p>Name: {detail.employee_emergencyContactName || '-'}</p>
+              <p>Phone: {detail.employee_emergencyContactPhone || '-'}</p>
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* Right Column: Operational Overview & History */}
+        <section>
+          {/* Section 4A: Shift & Schedule Overview */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Shift Assignment</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {detail.shift_name ? (
+                <>
+                  <p>Shift: {detail.shift_name} ({detail.shift_code})</p>
+                  <p>Time: {detail.shift_startTime} - {detail.shift_endTime}</p>
+                  <p>Working Hours: {detail.shift_workingHours}h</p>
+                  <p>Late Grace: {detail.shift_lateGraceMinutes} min | Early Leave: {detail.shift_earlyLeaveMinutes} min</p>
+                </>
+              ) : (
+                <p>No explicit shift assigned. Default factory shift applies.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Section 4B: Current Month Attendance KPIs */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Current Month Attendance KPI</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {loadingKpi ? (
+                <p>Loading KPIs...</p>
+              ) : kpi ? (
+                <>
+                  <p>Present Days: {kpi.kpi_presentDays} (vs Prev: {kpi.kpi_prevPresentDays})</p>
+                  <p>Absent Days: {kpi.kpi_absentDays} (vs Prev: {kpi.kpi_prevAbsentDays})</p>
+                  <p>Late Hours: {kpi.kpi_lateHours} (vs Prev: {kpi.kpi_prevLateHours})</p>
+                  <p>Early Leave Hours: {kpi.kpi_earlyLeaveHours} (vs Prev: {kpi.kpi_prevEarlyLeaveHours})</p>
+                </>
+              ) : (
+                <p>No KPI data available.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Section 4C: Tabbed Data Matrix */}
+          <Tabs defaultValue="attendance">
+            <TabsList>
+              <TabsTrigger value="attendance">Recent Attendance</TabsTrigger>
+              <TabsTrigger value="payroll">Payroll History</TabsTrigger>
+            </TabsList>
+
+            {/* Tab 1 Panel: Recent Attendance */}
+            <TabsContent value="attendance">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Recent Attendance Records</CardTitle>
+                  <Button variant="outline" onClick={handlers.handleViewFullAttendance}>View Full Attendance Log</Button>
+                </CardHeader>
+                <CardContent>
+                  {loadingAttendance && !attendanceData ? (
+                    <p>Loading attendance records...</p>
+                  ) : attendanceData?.list.length === 0 ? (
+                    <p>No attendance records found.</p>
+                  ) : (
+                    <>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Check-in</TableHead>
+                            <TableHead>Check-out</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Method</TableHead>
+                            <TableHead>Variances</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {attendanceData?.list.map(record => (
+                            <TableRow key={record.attendance_id}>
+                              <TableCell>{handlers.extractDate(record.attendance_date)}</TableCell>
+                              <TableCell>{handlers.extractTime(record.attendance_checkInAt)}</TableCell>
+                              <TableCell>{handlers.extractTime(record.attendance_checkOutAt)}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline">{labels.attendanceStatus[record.attendance_status]}</Badge>
+                              </TableCell>
+                              <TableCell>{labels.attendanceMethod[record.attendance_method]}</TableCell>
+                              <TableCell>
+                                Late: {record.attendance_lateHours}h, Early: {record.attendance_earlyLeaveHours}h
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      <CardFooter>
+                        <Button
+                          variant="outline"
+                          disabled={attendancePage <= 1}
+                          onClick={() => handlers.setAttendancePage(p => p - 1)}
+                        >
+                          Previous
+                        </Button>
+                        <span>Page {attendancePage}</span>
+                        <Button
+                          variant="outline"
+                          disabled={!attendanceData || attendancePage * pageSize >= attendanceData.total}
+                          onClick={() => handlers.setAttendancePage(p => p + 1)}
+                        >
+                          Next
+                        </Button>
+                      </CardFooter>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            {/* Tab 2 Panel: Payroll History */}
+            <TabsContent value="payroll">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Payroll History</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {loadingPayroll && !payrollData ? (
+                    <p>Loading payroll history...</p>
+                  ) : payrollData?.list.length === 0 ? (
+                    <p>No payroll history found.</p>
+                  ) : (
+                    <>
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Period</TableHead>
+                            <TableHead>Base+Allowances</TableHead>
+                            <TableHead>Deductions</TableHead>
+                            <TableHead>Final Salary</TableHead>
+                            <TableHead>Status</TableHead>
+                            <TableHead>Payment Date</TableHead>
+                            <TableHead>Action</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {payrollData?.list.map(record => (
+                            <TableRow key={record.payroll_id}>
+                              <TableCell>{record.payroll_periodYear}/{record.payroll_periodMonth}</TableCell>
+                              <TableCell>{handlers.formatCurrency(record.payroll_totalEarnings)}</TableCell>
+                              <TableCell>{handlers.formatCurrency(record.payroll_totalDeductions)}</TableCell>
+                              <TableCell>{handlers.formatCurrency(record.payroll_finalSalary)}</TableCell>
+                              <TableCell>
+                                <Badge variant={record.payroll_paymentStatus === 'PAID' ? 'default' : 'secondary'}>
+                                  {labels.payrollStatus[record.payroll_paymentStatus]}
+                                </Badge>
+                              </TableCell>
+                              <TableCell>{handlers.extractDate(record.payroll_paymentDate)}</TableCell>
+                              <TableCell>
+                                <Button variant="ghost" onClick={() => handlers.handleViewPayrollDetail(record.payroll_id)}>
+                                  View Details
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                      <CardFooter>
+                        <Button
+                          variant="outline"
+                          disabled={payrollPage <= 1}
+                          onClick={() => handlers.setPayrollPage(p => p - 1)}
+                        >
+                          Previous
+                        </Button>
+                        <span>Page {payrollPage}</span>
+                        <Button
+                          variant="outline"
+                          disabled={!payrollData || payrollPage * pageSize >= payrollData.total}
+                          onClick={() => handlers.setPayrollPage(p => p + 1)}
+                        >
+                          Next
+                        </Button>
+                      </CardFooter>
+                    </>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </section>
+      </main>
+
+      {/* Modals & Overlays */}
+      <Dialog open={statusDialogOpen} onOpenChange={handlers.setStatusDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Confirm Status Change</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to change this employee&apos;s status to {targetStatus && labels.employeeStatus[targetStatus]}?
+              Changing to Inactive or Terminated will lock future attendances and payrolls.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => handlers.setStatusDialogOpen(false)} disabled={updatingStatus}>
+              Cancel
+            </Button>
+            <Button onClick={handlers.handleConfirmStatusUpdate} disabled={updatingStatus}>
+              Confirm
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

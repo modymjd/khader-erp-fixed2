@@ -1,0 +1,87 @@
+@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=Tajawal:wght@500;700;800&display=swap");
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: "Tajawal", sans-serif; /* hero / display */
+  --font-header: "Tajawal", sans-serif; /* section / heading */
+  --font-body: "Cairo", sans-serif; /* body / dense reading */
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.02); /* hover card / small panel */
+  --shadow-sm: 0 2px 4px rgba(15, 23, 42, 0.03); /* popover / menu */
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.05); /* drawer / raised module */
+  
+  --radius-sm: 0.25rem; /* compact controls */
+  --radius-md: 0.375rem; /* default interactive */
+  --radius-lg: 0.5rem; /* card / modal */
+}
+
+@layer base {
+  :root {
+    --background: #f8fafc;
+    --foreground: #1e293b;
+    --primary: #2563eb;
+    --primary-foreground: #ffffff;
+    --secondary: #f1f5f9;
+    --secondary-foreground: #334155;
+    --accent: #dbeafe;
+    --accent-foreground: #1d4ed8;
+    --muted: #f1f5f9;
+    --muted-foreground: #64748b;
+    --destructive: #ef4444;
+    --destructive-foreground: #ffffff;
+    --card: #ffffff;
+    --card-foreground: #1e293b;
+    --popover: #ffffff;
+    --popover-foreground: #1e293b;
+    --border: #e2e8f0;
+    --input: #e2e8f0;
+    --ring: #93c5fd;
+
+    --chart-1: #2563eb;
+    --chart-2: #0ea5e9;
+    --chart-3: #6366f1;
+    --chart-4: #38bdf8;
+    --chart-5: #818cf8;
+  }
+}
+
+/*
+ * Next 根布局先加载 @/index.css，再加载本文件；本文件内的 Tailwind Preflight 含 `* { border: 0 solid }`，
+ * 会作为更晚的 @layer base 覆盖 index.css 里对 border-color 的修复。必须在「本 Tailwind 入口」内、Preflight 之后
+ * 再设一次默认 border-color（前台 theme-style 已在 @layer base 中对 * 做过同类处理）。
+ */
+@layer base {
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-border, var(--border, #d6dde8));
+  }
+}

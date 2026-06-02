@@ -1,0 +1,322 @@
+'use client'
+import React from 'react'
+import type { SalesReportsState, SalesReportsHandlers } from '@/backend/hooks/useSalesReports'
+import type { RevenueSourceType, OrderStatus, OrderPaymentStatus } from '@/backend/actions/SalesReports'
+
+// ===== 枚举映射 =====
+const REVENUE_SOURCE_LABELS: Record<RevenueSourceType, string> = {
+  ORDER_PAYMENT: 'Order Payment',
+  MANUAL_REVENUE: 'Manual Revenue',
+};
+
+const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  DRAFT: 'Draft',
+  PENDING: 'Pending',
+  CONFIRMED: 'Confirmed',
+  IN_PRODUCTION: 'In Production',
+  READY: 'Ready',
+  DELIVERED: 'Delivered',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+  RETURNED: 'Returned',
+};
+
+const ORDER_PAYMENT_STATUS_LABELS: Record<OrderPaymentStatus, string> = {
+  UNPAID: 'Unpaid',
+  PARTIALLY_PAID: 'Partially Paid',
+  FULLY_PAID: 'Fully Paid',
+};
+
+interface Props {
+  state: SalesReportsState
+  handlers: SalesReportsHandlers
+}
+
+export const SalesReportsView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      {/* Global Actions Area */}
+      <div>
+        <button onClick={handlers.navigateToProfitLoss}>
+          Profit & Loss Report
+        </button>
+        <button disabled>
+          Export Options
+        </button>
+      </div>
+
+      {/* Report Configuration Panel */}
+      <section>
+        <h3>Report Configuration</h3>
+        <div>
+          <label>
+            Start Date:
+            <input 
+              type="date" 
+              value={state.filterStart} 
+              onChange={(e) => handlers.setFilterStart(e.target.value)} 
+            />
+          </label>
+          <label>
+            End Date:
+            <input 
+              type="date" 
+              value={state.filterEnd} 
+              onChange={(e) => handlers.setFilterEnd(e.target.value)} 
+            />
+          </label>
+        </div>
+        
+        <div>
+          <label>
+            <input 
+              type="checkbox" 
+              checked={state.enableComparison} 
+              onChange={(e) => handlers.setEnableComparison(e.target.checked)} 
+            />
+            Enable Period Comparison
+          </label>
+        </div>
+
+        {state.enableComparison && (
+          <div>
+            <label>
+              Comparison Start:
+              <input 
+                type="date" 
+                value={state.filterCompStart} 
+                onChange={(e) => handlers.setFilterCompStart(e.target.value)} 
+              />
+            </label>
+            <label>
+              Comparison End:
+              <input 
+                type="date" 
+                value={state.filterCompEnd} 
+                onChange={(e) => handlers.setFilterCompEnd(e.target.value)} 
+              />
+            </label>
+          </div>
+        )}
+
+        <button onClick={handlers.handleApplyFilters}>Apply Filters</button>
+      </section>
+
+      {/* Executive Summary Dashboard */}
+      <section>
+        <h3>Executive Summary</h3>
+        {state.loadingSummary ? (
+          <p>Loading summary...</p>
+        ) : state.summary ? (
+          <div>
+            {/* KPI Card 1 */}
+            <div>
+              <h4>Total Revenue</h4>
+              <p>{state.summary.total_revenue.toFixed(2)}</p>
+              {state.summary.total_revenue_growth !== null && (
+                <p>Growth: {state.summary.total_revenue_growth}%</p>
+              )}
+            </div>
+
+            {/* KPI Card 2 */}
+            <div>
+              <h4>Revenue Composition</h4>
+              <ul>
+                <li>{REVENUE_SOURCE_LABELS.ORDER_PAYMENT}: {state.summary.revenue_composition.order_payments.toFixed(2)}</li>
+                <li>{REVENUE_SOURCE_LABELS.MANUAL_REVENUE}: {state.summary.revenue_composition.manual_revenue.toFixed(2)}</li>
+              </ul>
+            </div>
+
+            {/* KPI Card 3 */}
+            <div>
+              <h4>Order Conversion</h4>
+              <ul>
+                <li>Total Orders: {state.summary.order_conversion.total_orders}</li>
+                <li>Converted: {state.summary.order_conversion.converted_orders}</li>
+                <li>Lost/Cancelled: {state.summary.order_conversion.lost_orders}</li>
+              </ul>
+            </div>
+
+            {/* KPI Card 4 */}
+            <div>
+              <h4>Payment Status Distribution</h4>
+              <ul>
+                <li>{ORDER_PAYMENT_STATUS_LABELS.FULLY_PAID}: {state.summary.payment_distribution.fully_paid_amount.toFixed(2)}</li>
+                <li>{ORDER_PAYMENT_STATUS_LABELS.PARTIALLY_PAID}: {state.summary.payment_distribution.partially_paid_amount.toFixed(2)}</li>
+                <li>{ORDER_PAYMENT_STATUS_LABELS.UNPAID}: {state.summary.payment_distribution.unpaid_amount.toFixed(2)}</li>
+              </ul>
+            </div>
+          </div>
+        ) : (
+          <p>No summary data available.</p>
+        )}
+      </section>
+
+      {/* Temporal Analysis Module */}
+      <section>
+        <h3>Revenue Timeline</h3>
+        {state.loadingSummary ? (
+          <p>Loading timeline...</p>
+        ) : state.timeline ? (
+          <div>
+            <div>
+              <h4>Current Period</h4>
+              {state.timeline.current_period.length > 0 ? (
+                <ul>
+                  {state.timeline.current_period.map((point) => (
+                    <li key={point.date}>{point.date}: {point.revenue.toFixed(2)}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p>No revenue data for current period.</p>
+              )}
+            </div>
+            {state.actualParams.hasComparison && (
+              <div>
+                <h4>Comparison Period</h4>
+                {state.timeline.comparison_period.length > 0 ? (
+                  <ul>
+                    {state.timeline.comparison_period.map((point) => (
+                      <li key={point.date}>{point.date}: {point.revenue.toFixed(2)}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>No revenue data for comparison period.</p>
+                )}
+              </div>
+            )}
+          </div>
+        ) : (
+          <p>No timeline data available.</p>
+        )}
+      </section>
+
+      {/* Detailed Segmentation Matrix */}
+      <section>
+        {/* Column 1: Performance by Product */}
+        <div>
+          <h3>Revenue by Product</h3>
+          {state.loadingProducts ? (
+            <p>Loading products...</p>
+          ) : state.productsData ? (
+            <div>
+              {state.productsData.list.length > 0 ? (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Product Code</th>
+                      <th>Product Name</th>
+                      <th>Total Qty Sold</th>
+                      <th>Average Unit Price</th>
+                      <th>Total Net Revenue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.productsData.list.map(product => (
+                      <tr key={product.product_id}>
+                        <td>{product.product_code}</td>
+                        <td>
+                          <button onClick={() => handlers.navigateToProductDetail(product.product_id)}>
+                            {product.product_name}
+                          </button>
+                        </td>
+                        <td>{product.total_qty_sold}</td>
+                        <td>{product.average_unit_price.toFixed(2)}</td>
+                        <td>{product.total_net_revenue.toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p>No product revenue data found.</p>
+              )}
+              {/* Pagination */}
+              {state.productsData.total > state.PAGE_SIZE && (
+                <div>
+                  <button 
+                    disabled={state.productPage === 1} 
+                    onClick={() => handlers.handleProductPageChange(state.productPage - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span>Page {state.productPage}</span>
+                  <button 
+                    disabled={state.productPage * state.PAGE_SIZE >= state.productsData.total} 
+                    onClick={() => handlers.handleProductPageChange(state.productPage + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p>Error loading product data.</p>
+          )}
+        </div>
+
+        <hr />
+
+        {/* Column 2: Performance by Customer */}
+        <div>
+          <h3>Revenue by Customer</h3>
+          {state.loadingCustomers ? (
+            <p>Loading customers...</p>
+          ) : state.customersData ? (
+            <div>
+              {state.customersData.list.length > 0 ? (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Customer Code</th>
+                      <th>Customer Name</th>
+                      <th>Total Orders</th>
+                      <th>Paid Revenue</th>
+                      <th>Outstanding Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {state.customersData.list.map(customer => (
+                      <tr key={customer.customer_id}>
+                        <td>{customer.customer_code}</td>
+                        <td>
+                          <button onClick={() => handlers.navigateToCustomerDetail(customer.customer_id)}>
+                            {customer.customer_name}
+                          </button>
+                        </td>
+                        <td>{customer.total_orders}</td>
+                        <td>{customer.paid_revenue.toFixed(2)}</td>
+                        <td>{customer.outstanding_balance.toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <p>No customer revenue data found.</p>
+              )}
+              {/* Pagination */}
+              {state.customersData.total > state.PAGE_SIZE && (
+                <div>
+                  <button 
+                    disabled={state.customerPage === 1} 
+                    onClick={() => handlers.handleCustomerPageChange(state.customerPage - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span>Page {state.customerPage}</span>
+                  <button 
+                    disabled={state.customerPage * state.PAGE_SIZE >= state.customersData.total} 
+                    onClick={() => handlers.handleCustomerPageChange(state.customerPage + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p>Error loading customer data.</p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

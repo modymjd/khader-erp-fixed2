@@ -1,0 +1,333 @@
+'use client'
+
+import React from 'react'
+import type { PaymentMethod } from '@/backend/actions/PayrollDetail'
+import { 
+  Card, 
+  CardHeader, 
+  CardTitle, 
+  CardContent 
+} from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogTrigger,
+} from '@/components/ui/dialog'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { Label } from '@/components/ui/label'
+import type { PayrollDetailState, PayrollDetailHandlers } from '@/backend/hooks/usePayrollDetail'
+
+interface Props {
+  state: PayrollDetailState
+  handlers: PayrollDetailHandlers
+}
+
+export const PayrollDetailView = ({ state, handlers }: Props) => {
+  const { 
+    loading, 
+    detail, 
+    payrollId, 
+    payDialogOpen, 
+    submittingPay, 
+    payForm, 
+    grossEarnings, 
+    totalDeductions, 
+    attendanceSummary,
+    PAY_STATUS_MAP,
+    PAY_METHOD_MAP
+  } = state
+
+  const {
+    setPayDialogOpen,
+    handlePayFormChange,
+    handleOpenPayDialog,
+    handlePaySubmit,
+    handleExport,
+    handleViewEmployee
+  } = handlers
+
+  if (!payrollId) {
+    return (
+      <main>
+        <div>Error: Payroll ID is missing in the URL</div>
+      </main>
+    )
+  }
+
+  if (loading) {
+    return (
+      <main>
+        <div>Loading payroll details...</div>
+      </main>
+    )
+  }
+
+  if (!detail) {
+    return (
+      <main>
+        <div>No data found or access denied.</div>
+      </main>
+    )
+  }
+
+  return (
+    <main>
+      {/* 1. Page Header Module */}
+      <header>
+        <div>
+          <h2>Payroll Period: {detail.period_year}-{detail.period_month} | {detail.employee_name}</h2>
+          <Badge variant={detail.payment_status === 'PAID' ? 'default' : 'secondary'}>
+            {PAY_STATUS_MAP[detail.payment_status]}
+          </Badge>
+        </div>
+        <div>
+          <Button variant="outline" onClick={handleExport}>Export to PDF</Button>
+          {detail.payment_status === 'UNPAID' && (
+            <Dialog open={payDialogOpen} onOpenChange={setPayDialogOpen}>
+              <DialogTrigger asChild>
+                <Button onClick={handleOpenPayDialog}>Mark as Paid</Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Mark Payroll as Paid</DialogTitle>
+                </DialogHeader>
+                <div>
+                  <div>
+                    <Label>Payment Method</Label>
+                    <Select 
+                      value={payForm.payment_method} 
+                      onValueChange={(val) => handlePayFormChange('payment_method', val as PaymentMethod)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select method" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Object.entries(PAY_METHOD_MAP).map(([key, label]) => (
+                          <SelectItem key={key} value={key}>{label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Payment Date</Label>
+                    <Input 
+                      type="date" 
+                      value={payForm.payment_date} 
+                      onChange={(e) => handlePayFormChange('payment_date', e.target.value)} 
+                    />
+                  </div>
+                  <div>
+                    <Label>Payment Reference</Label>
+                    <Input 
+                      value={payForm.reference} 
+                      onChange={(e) => handlePayFormChange('reference', e.target.value)} 
+                      placeholder="e.g. Txn-123456" 
+                    />
+                  </div>
+                  <div>
+                    <Label>Notes</Label>
+                    <Textarea 
+                      value={payForm.notes} 
+                      onChange={(e) => handlePayFormChange('notes', e.target.value)} 
+                      placeholder="Optional notes" 
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setPayDialogOpen(false)} disabled={submittingPay}>Cancel</Button>
+                  <Button onClick={handlePaySubmit} disabled={submittingPay}>Confirm Payment</Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          )}
+        </div>
+      </header>
+
+      <article>
+        {/* 2. Context & Identity Matrix */}
+        <section>
+          <Card>
+            <CardHeader>
+              <CardTitle>Employee Context</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {detail.employee_avatar && (
+                <img src={detail.employee_avatar} alt="Avatar" />
+              )}
+              <dl>
+                <dt>Name</dt> <dd>{detail.employee_name}</dd>
+                <dt>Code</dt> <dd>{detail.employee_code}</dd>
+                <dt>Department</dt> <dd>{detail.employee_department}</dd>
+                <dt>Position</dt> <dd>{detail.employee_position}</dd>
+              </dl>
+              <Button variant="link" onClick={handleViewEmployee}>View Employee Profile</Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Payroll Period</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl>
+                <dt>Target Period</dt> <dd>{detail.period_year}-{detail.period_month}</dd>
+                <dt>Generation Timestamp</dt> <dd>{new Date(detail.created_at).toLocaleString()}</dd>
+                <dt>Generated By</dt> <dd>{detail.generated_by_name || 'System'}</dd>
+              </dl>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Payment Metadata</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl>
+                <dt>Status</dt> <dd>{PAY_STATUS_MAP[detail.payment_status]}</dd>
+                {detail.payment_status === 'PAID' && detail.payment_date && (
+                  <>
+                    <dt>Payment Date</dt> <dd>{new Date(detail.payment_date).toLocaleDateString()}</dd>
+                  </>
+                )}
+                {detail.salary_payments.length > 0 && (
+                  <>
+                    <dt>Latest Payment Method</dt> <dd>{PAY_METHOD_MAP[detail.salary_payments[0].payment_method]}</dd>
+                    <dt>Reference</dt> <dd>{detail.salary_payments[0].reference || 'N/A'}</dd>
+                  </>
+                )}
+              </dl>
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* 3. Attendance & Timesheet Snapshot */}
+        <section>
+          <Card>
+            <CardHeader>
+              <CardTitle>Attendance Basis for Calculation</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl>
+                <dt>Total Working Hours</dt> <dd>{detail.calculation_snapshot?.workingHours ?? 'N/A'}</dd>
+                <dt>Present Days</dt> <dd>{attendanceSummary?.presentDays ?? 'N/A'}</dd>
+                <dt>Absence Days</dt> <dd>{detail.absence_days} (System counted: {attendanceSummary?.absenceDays ?? 'N/A'})</dd>
+                <dt>Late Hours</dt> <dd>{detail.late_hours}</dd>
+                <dt>Early Leave Days</dt> <dd>{attendanceSummary?.earlyLeaveDays ?? 'N/A'}</dd>
+              </dl>
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* 4. Financial Breakdown & Formulas */}
+        <section>
+          <Card>
+            <CardHeader>
+              <CardTitle>Ledger Details (Earnings & Deductions)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div>
+                <h3>Earnings</h3>
+                <ul>
+                  <li>Base Salary: {detail.base_salary}</li>
+                  <li>Allowances: {detail.allowances}</li>
+                  <li><strong>Gross Earnings: {grossEarnings}</strong></li>
+                </ul>
+              </div>
+              <div>
+                <h3>Deductions</h3>
+                <ul>
+                  <li>Absence Deductions: {detail.absence_deductions} <small>({detail.calculation_snapshot?.formula?.absence || 'Formula hidden'})</small></li>
+                  <li>Late Deductions: {detail.late_deductions} <small>({detail.calculation_snapshot?.formula?.late || 'Formula hidden'})</small></li>
+                  <li><strong>Total Deductions: {totalDeductions}</strong></li>
+                </ul>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Final Settlement</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <h2>Final Salary: {detail.final_salary}</h2>
+              <p>Visual Math: {grossEarnings} (Gross) - {totalDeductions} (Deductions) = {detail.final_salary}</p>
+
+              {detail.payment_status === 'PAID' && detail.linked_expenses.length > 0 && (
+                <div>
+                  <h3>System Audit Links</h3>
+                  <ul>
+                    {detail.linked_expenses.map((exp) => (
+                      <li key={exp.expense_code}>
+                        Expense Code: {exp.expense_code} | Category: {exp.expense_category} | Source: {exp.expense_source_type}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+
+        {/* 5. Linked Transactions */}
+        <section>
+          <Card>
+            <CardHeader>
+              <CardTitle>Salary Payment Records</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {detail.salary_payments.length === 0 ? (
+                <p>No payment records found.</p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Payment Code</TableHead>
+                      <TableHead>Payment Date</TableHead>
+                      <TableHead>Method</TableHead>
+                      <TableHead>Reference</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Processed By</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {detail.salary_payments.map((payment) => (
+                      <TableRow key={payment.salary_payment_id}>
+                        <TableCell>{payment.payment_code}</TableCell>
+                        <TableCell>{new Date(payment.payment_date).toLocaleDateString()}</TableCell>
+                        <TableCell>{PAY_METHOD_MAP[payment.payment_method]}</TableCell>
+                        <TableCell>{payment.reference || '-'}</TableCell>
+                        <TableCell>{payment.amount}</TableCell>
+                        <TableCell>{payment.processed_by_name || 'System'}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </section>
+      </article>
+    </main>
+  )
+}

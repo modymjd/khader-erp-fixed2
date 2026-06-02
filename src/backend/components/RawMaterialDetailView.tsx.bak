@@ -1,0 +1,385 @@
+'use client'
+import React from 'react'
+import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogTrigger,
+  Badge,
+  Textarea
+} from '@/backend/components/ui';
+import type { RawMaterialDetailState, RawMaterialDetailHandlers } from '@/backend/hooks/useRawMaterialDetail';
+import type { TimeframeSelection, InventoryMovementType, PurchasePaymentStatus } from '@/backend/actions/RawMaterialDetail';
+
+interface Props {
+  state: RawMaterialDetailState;
+  handlers: RawMaterialDetailHandlers;
+}
+
+const TIMEFRAME_LABELS: Record<TimeframeSelection, string> = {
+  '7D': 'Last 7 Days',
+  '30D': 'Last 30 Days',
+  'YTD': 'Year to Date',
+};
+
+const MOVEMENT_TYPE_LABELS: Record<InventoryMovementType, string> = {
+  OPENING_BALANCE: 'Opening Balance',
+  PURCHASE: 'Purchase',
+  PRODUCTION_CONSUMPTION: 'Production Consumption',
+  PRODUCTION_OUTPUT: 'Production Output',
+  SALE: 'Sale',
+  CUSTOMER_RETURN: 'Customer Return',
+  SUPPLIER_RETURN: 'Supplier Return',
+  DAMAGE: 'Damage',
+  ADJUSTMENT: 'Adjustment',
+};
+
+const PAYMENT_STATUS_LABELS: Record<PurchasePaymentStatus, string> = {
+  UNPAID: 'Unpaid',
+  PARTIALLY_PAID: 'Partially Paid',
+  FULLY_PAID: 'Fully Paid',
+};
+
+export const RawMaterialDetailView = ({ state, handlers }: Props) => {
+  const renderPagination = (page: number, pageSize: number, total: number, setPage: (p: number) => void) => {
+    const maxPage = Math.ceil(total / pageSize) || 1;
+    return (
+      <div>
+        <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+        <span> Page {page} of {maxPage} </span>
+        <Button variant="outline" disabled={page >= maxPage} onClick={() => setPage(page + 1)}>Next</Button>
+      </div>
+    );
+  };
+
+  if (state.isPageLoading) {
+    return <div>Loading material details...</div>;
+  }
+
+  if (!state.detailData) {
+    return <div>Material not found.</div>;
+  }
+
+  const { detailData } = state;
+
+  return (
+    <div>
+      {/* 1. Page Header Module */}
+      <header>
+        <nav>
+          <span>Home</span> &gt; <span>Raw Materials</span> &gt; <span>{detailData.material_name}</span>
+        </nav>
+        <div>
+          <h2>{detailData.material_name}</h2>
+          <span>{detailData.material_code}</span>
+          <Badge variant={detailData.is_low_stock ? "destructive" : "default"}>
+            {detailData.is_low_stock ? "LOW STOCK" : "ADEQUATE"}
+          </Badge>
+        </div>
+        <div>
+          <Button variant="secondary" onClick={handlers.handleDownloadReport}>Download Report</Button>
+          
+          <Dialog open={state.isManualMovementOpen} onOpenChange={handlers.setIsManualMovementOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline">Log Manual Movement</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Log Manual Inventory Movement</DialogTitle>
+              </DialogHeader>
+              <div>
+                <label>Net Change Quantity (Positive for addition, Negative for reduction)</label>
+                <Input 
+                  type="number" 
+                  value={state.manualMovementForm.net_change} 
+                  onChange={(e) => handlers.handleFormFieldChange('net_change', e.target.value)} 
+                  placeholder="e.g. 5 or -2" 
+                />
+              </div>
+              <div>
+                <label>Notes / Remarks</label>
+                <Textarea 
+                  value={state.manualMovementForm.notes} 
+                  onChange={(e) => handlers.handleFormFieldChange('notes', e.target.value)} 
+                  placeholder="Reason for adjustment..."
+                />
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => handlers.setIsManualMovementOpen(false)}>Cancel</Button>
+                <Button 
+                  onClick={handlers.handleManualMovementSubmit} 
+                  disabled={state.isManualMovementSubmitting || !state.manualMovementForm.net_change}
+                >
+                  Confirm Log
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Button onClick={handlers.handleEditMaterial}>Edit Material Profile</Button>
+        </div>
+      </header>
+
+      {/* 2. Core Identity & Metrics Dashboard */}
+      <section>
+        <div>
+          <h3>Inventory Health & Capacity</h3>
+          <div>Current Stock Level: {detailData.current_quantity} {detailData.measurement_unit}</div>
+          <div>Low Stock Threshold: {detailData.low_stock_threshold} {detailData.measurement_unit}</div>
+          <progress value={detailData.current_quantity} max={Math.max(detailData.current_quantity, detailData.low_stock_threshold * 2)} />
+        </div>
+        <div>
+          <h3>Financial Valuation</h3>
+          <div>Total Value: {detailData.total_value}</div>
+          <div>Unit Price: {detailData.unit_price}</div>
+        </div>
+        <div>
+          <h3>Material Classification</h3>
+          <ul>
+            <li>Type: {detailData.material_type}</li>
+            <li>Unit: {detailData.measurement_unit}</li>
+            <li>Created: {new Date(detailData.created_at).toLocaleDateString()}</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Sourcing & Supply</h3>
+          {detailData.supplier_name ? (
+            <div>Primary Supplier: <span>{detailData.supplier_name}</span></div>
+          ) : (
+            <div>No primary supplier linked</div>
+          )}
+          {detailData.last_purchase_date && (
+            <div>Last Purchase: {new Date(detailData.last_purchase_date).toLocaleDateString()}</div>
+          )}
+        </div>
+      </section>
+
+      {/* 3. Consumption Analytics Module */}
+      <section>
+        <div>
+          <div>
+            <h3>Production Consumption Trends</h3>
+            <Select 
+              value={state.consumptionTimeframe} 
+              onValueChange={(val: TimeframeSelection) => handlers.setConsumptionTimeframe(val)}
+            >
+              <SelectTrigger className="w-[180px]">
+                <SelectValue placeholder="Select Timeframe" />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.entries(TIMEFRAME_LABELS).map(([key, label]) => (
+                  <SelectItem key={key} value={key}>{label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {state.isConsumptionLoading ? (
+            <div>Loading consumption summary...</div>
+          ) : (
+            <div>
+              <div>
+                {state.consumptionChartData.length > 0 ? (
+                  state.consumptionChartData.map((point) => (
+                    <div key={point.date_label}>
+                      {point.date_label}: {point.consumed_quantity}
+                    </div>
+                  ))
+                ) : (
+                  <div>No consumption data available.</div>
+                )}
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Order Code</TableHead>
+                    <TableHead>Product Name</TableHead>
+                    <TableHead>Consumed Quantity</TableHead>
+                    <TableHead>Completion Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {state.consumptionRecentUsage.length > 0 ? (
+                    state.consumptionRecentUsage.map((item) => (
+                      <TableRow key={item.order_id}>
+                        <TableCell>{item.order_code}</TableCell>
+                        <TableCell>{item.product_name}</TableCell>
+                        <TableCell>{item.consumed_quantity}</TableCell>
+                        <TableCell>{item.completion_date ? new Date(item.completion_date).toLocaleDateString() : '-'}</TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={4}>No recent usage records.</TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 4. Movement Log Module */}
+      <section>
+        <h3>Inventory Movement Log</h3>
+        <div>
+          <Input
+            type="date"
+            value={state.movementDateFrom}
+            onChange={(e) => {
+              handlers.setMovementDateFrom(e.target.value);
+              handlers.setMovementPage(1);
+            }}
+          />
+          <Input
+            type="date"
+            value={state.movementDateTo}
+            onChange={(e) => {
+              handlers.setMovementDateTo(e.target.value);
+              handlers.setMovementPage(1);
+            }}
+          />
+          <Select
+            value={state.movementTypeFilter}
+            onValueChange={(val: InventoryMovementType | 'ALL') => {
+              handlers.setMovementTypeFilter(val);
+              handlers.setMovementPage(1);
+            }}
+          >
+            <SelectTrigger className="w-[220px]">
+              <SelectValue placeholder="Filter movement type" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">All Types</SelectItem>
+              {Object.entries(MOVEMENT_TYPE_LABELS).map(([key, label]) => (
+                <SelectItem key={key} value={key}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {state.isMovementLoading ? (
+          <div>Loading movement log...</div>
+        ) : (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Timestamp</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Before</TableHead>
+                  <TableHead>After</TableHead>
+                  <TableHead>Net Change</TableHead>
+                  <TableHead>Operator</TableHead>
+                  <TableHead>Notes</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {state.movementList.length > 0 ? (
+                  state.movementList.map((item) => (
+                    <TableRow key={item.movement_id}>
+                      <TableCell>{new Date(item.timestamp).toLocaleString()}</TableCell>
+                      <TableCell>{MOVEMENT_TYPE_LABELS[item.movement_type]}</TableCell>
+                      <TableCell>{item.quantity_before}</TableCell>
+                      <TableCell>{item.quantity_after}</TableCell>
+                      <TableCell>{item.net_change}</TableCell>
+                      <TableCell>{item.operator_name || '-'}</TableCell>
+                      <TableCell>{item.notes || '-'}</TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={7}>No movement records found.</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+            {renderPagination(state.movementPage, state.movementPageSize, state.movementTotal, handlers.setMovementPage)}
+          </>
+        )}
+      </section>
+
+      {/* 5. Purchase History Module */}
+      <section>
+        <h3>Linked Purchase History</h3>
+        <div>
+          <Input
+            type="date"
+            value={state.purchaseDateFrom}
+            onChange={(e) => {
+              handlers.setPurchaseDateFrom(e.target.value);
+              handlers.setPurchasePage(1);
+            }}
+          />
+          <Input
+            type="date"
+            value={state.purchaseDateTo}
+            onChange={(e) => {
+              handlers.setPurchaseDateTo(e.target.value);
+              handlers.setPurchasePage(1);
+            }}
+          />
+        </div>
+
+        {state.isPurchaseLoading ? (
+          <div>Loading purchase history...</div>
+        ) : (
+          <>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Purchase Code</TableHead>
+                  <TableHead>Purchase Date</TableHead>
+                  <TableHead>Supplier</TableHead>
+                  <TableHead>Quantity</TableHead>
+                  <TableHead>Line Total</TableHead>
+                  <TableHead>Payment Status</TableHead>
+                  <TableHead>Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {state.purchaseList.length > 0 ? (
+                  state.purchaseList.map((item) => (
+                    <TableRow key={item.item_id}>
+                      <TableCell>{item.purchase_code}</TableCell>
+                      <TableCell>{new Date(item.purchase_date).toLocaleDateString()}</TableCell>
+                      <TableCell>{item.supplier_name}</TableCell>
+                      <TableCell>{item.purchased_quantity}</TableCell>
+                      <TableCell>{item.line_total}</TableCell>
+                      <TableCell>{PAYMENT_STATUS_LABELS[item.payment_status]}</TableCell>
+                      <TableCell>
+                        <Button variant="outline" onClick={() => handlers.handleGoToPurchaseDetail(item.purchase_id)}>
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={7}>No purchase history found.</TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+            {renderPagination(state.purchasePage, state.purchasePageSize, state.purchaseTotal, handlers.setPurchasePage)}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

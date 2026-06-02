@@ -1,0 +1,269 @@
+'use client'
+
+import React from 'react'
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+
+import { 
+  InventoryMovementLogState, 
+  InventoryMovementLogHandlers,
+  ITEM_TYPE_LABELS,
+  MOVEMENT_TYPE_LABELS 
+} from '@/backend/hooks/useInventoryMovementLog'
+import { InventoryMovementType } from '@/backend/actions/InventoryMovementLog'
+
+interface Props {
+  state: InventoryMovementLogState
+  handlers: InventoryMovementLogHandlers
+}
+
+export const InventoryMovementLogView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      <header>
+        <h2>Inventory Movements Log</h2>
+        <p>Authoritative stock audit trail for all inventory-affecting transactions.</p>
+      </header>
+
+      {state.hasActiveContext && (
+        <section>
+          <Badge>Active Context Filtered</Badge>
+          <Button variant="outline" onClick={handlers.handleClearContext}>Clear Context</Button>
+        </section>
+      )}
+
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Filters</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div>
+              <Input
+                placeholder="Search Keyword / Source Code..."
+                value={state.formValues.keyword}
+                onChange={(e) => handlers.handleFormFieldChange('keyword', e.target.value)}
+              />
+              <Input
+                type="date"
+                value={state.formValues.startDate}
+                onChange={(e) => handlers.handleFormFieldChange('startDate', e.target.value)}
+              />
+              <Input
+                type="date"
+                value={state.formValues.endDate}
+                onChange={(e) => handlers.handleFormFieldChange('endDate', e.target.value)}
+              />
+              <Select 
+                value={state.formValues.itemType} 
+                onValueChange={(v) => handlers.handleFormFieldChange('itemType', v as any)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="All Item Types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Item Types</SelectItem>
+                  <SelectItem value="RAW_MATERIAL">{ITEM_TYPE_LABELS['RAW_MATERIAL']}</SelectItem>
+                  <SelectItem value="FINAL_PRODUCT">{ITEM_TYPE_LABELS['FINAL_PRODUCT']}</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select 
+                value={state.formValues.movementType} 
+                onValueChange={(v) => handlers.handleFormFieldChange('movementType', v as any)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="All Movement Types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Movement Types</SelectItem>
+                  {(Object.keys(MOVEMENT_TYPE_LABELS) as InventoryMovementType[]).map((type) => (
+                    <SelectItem key={type} value={type}>{MOVEMENT_TYPE_LABELS[type]}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select 
+                value={state.formValues.rawMaterialId} 
+                onValueChange={(v) => handlers.handleFormFieldChange('rawMaterialId', v === 'ALL' ? '' : v)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Raw Material" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Raw Materials</SelectItem>
+                  {state.rawMaterialOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select 
+                value={state.formValues.finalProductId} 
+                onValueChange={(v) => handlers.handleFormFieldChange('finalProductId', v === 'ALL' ? '' : v)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select Final Product" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Final Products</SelectItem>
+                  {state.finalProductOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select 
+                value={state.formValues.userId} 
+                onValueChange={(v) => handlers.handleFormFieldChange('userId', v === 'ALL' ? '' : v)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select User/Operator" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Operators</SelectItem>
+                  {state.userOptions.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Button onClick={handlers.handleApplyFilters}>Apply Filters</Button>
+              <Button variant="secondary" onClick={handlers.handleResetFilters}>Reset</Button>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Summary KPIs</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div>
+              <p>Total Transactions: {state.summary.totalTransactions}</p>
+              <p>Total Inbound Volume: {state.summary.totalInboundVolume}</p>
+              <p>Total Outbound Volume: {state.summary.totalOutboundVolume}</p>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section>
+        <Card>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Timestamp</TableHead>
+                  <TableHead>Item Details</TableHead>
+                  <TableHead>Movement Type</TableHead>
+                  <TableHead>Qty Before</TableHead>
+                  <TableHead>Change</TableHead>
+                  <TableHead>Qty After</TableHead>
+                  <TableHead>Source Reference</TableHead>
+                  <TableHead>Operator</TableHead>
+                  <TableHead>Notes</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {state.loading ? (
+                  <TableRow>
+                    <TableCell colSpan={9}>Loading...</TableCell>
+                  </TableRow>
+                ) : state.data.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9}>No movements found for the selected criteria.</TableCell>
+                  </TableRow>
+                ) : (
+                  state.data.map((item) => (
+                    <TableRow key={item.inventorymovement_id}>
+                      <TableCell>{new Date(item.inventorymovement_createdAt).toLocaleString()}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline">{ITEM_TYPE_LABELS[item.inventorymovement_itemType]}</Badge>
+                        {item.inventorymovement_itemType === 'RAW_MATERIAL' ? (
+                          <Button 
+                            variant="link" 
+                            onClick={() => handlers.navigateToRawMaterial(item.rawMaterial_id!)}
+                          >
+                            {item.rawMaterial_name} ({item.rawMaterial_materialCode})
+                          </Button>
+                        ) : (
+                          <Button 
+                            variant="link" 
+                            onClick={() => handlers.navigateToFinalProduct(item.finalProduct_id!)}
+                          >
+                            {item.finalProduct_name} ({item.finalProduct_productCode})
+                          </Button>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge>{MOVEMENT_TYPE_LABELS[item.inventorymovement_movementType]}</Badge>
+                      </TableCell>
+                      <TableCell>{item.inventorymovement_quantityBefore}</TableCell>
+                      <TableCell>{handlers.formatChange(item.inventorymovement_quantityBefore, item.inventorymovement_quantityAfter)}</TableCell>
+                      <TableCell>{item.inventorymovement_quantityAfter}</TableCell>
+                      <TableCell>
+                        {item.inventorymovement_sourceId ? (
+                          <Button 
+                            variant="link" 
+                            onClick={() => handlers.navigateToSource(item.inventorymovement_movementType, item.inventorymovement_sourceId!)}
+                          >
+                            {item.inventorymovement_sourceCode || item.inventorymovement_sourceId}
+                          </Button>
+                        ) : (
+                          <span>-</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div>
+                          <Avatar>
+                            <AvatarImage src={item.createdBy_avatarUrl || undefined} />
+                            <AvatarFallback>{item.createdBy_fullName?.charAt(0) || 'U'}</AvatarFallback>
+                          </Avatar>
+                          <span>{item.createdBy_fullName || 'System'}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell>{item.inventorymovement_notes || '-'}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section>
+        <div>
+          <span>Displaying page {state.page} of {state.totalPages === 0 ? 1 : state.totalPages} (Total: {state.total} items)</span>
+          <Select value={String(state.pageSize)} onValueChange={handlers.handlePageSizeChange}>
+            <SelectTrigger>
+              <SelectValue placeholder="Rows per page" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="50">50 Rows</SelectItem>
+              <SelectItem value="100">100 Rows</SelectItem>
+              <SelectItem value="500">500 Rows</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Button variant="outline" disabled={state.page <= 1} onClick={() => handlers.setPage(1)}>First</Button>
+          <Button variant="outline" disabled={state.page <= 1} onClick={() => handlers.setPage(state.page - 1)}>Previous</Button>
+          <Button variant="outline" disabled={state.page >= state.totalPages} onClick={() => handlers.setPage(state.page + 1)}>Next</Button>
+          <Button variant="outline" disabled={state.page >= state.totalPages || state.totalPages === 0} onClick={() => handlers.setPage(state.totalPages)}>Last</Button>
+        </div>
+      </section>
+    </div>
+  )
+}

@@ -1,0 +1,368 @@
+'use client'
+import React from 'react'
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { Badge } from "@/components/ui/badge"
+import type { MainDashboardState, MainDashboardHandlers } from '@/backend/hooks/useMainDashboard'
+import type { SystemRole, TransactionDirection, AlertSeverity, DashboardItemType, DashboardOrderStatus, DashboardProductionStatus } from '@/backend/actions/MainDashboard'
+
+// ===== Enum Mappings (en-US) =====
+const SYSTEM_ROLE_LABELS: Record<SystemRole, string> = {
+  ADMIN: 'Administrator',
+  SALES_MANAGER: 'Sales Manager',
+  INVENTORY_MANAGER: 'Inventory Manager',
+  HR_MANAGER: 'HR Manager',
+  EMPLOYEE: 'Employee'
+};
+
+const TRANSACTION_DIRECTION_LABELS: Record<TransactionDirection, string> = {
+  INBOUND: 'Inbound',
+  OUTBOUND: 'Outbound'
+};
+
+const ALERT_SEVERITY_LABELS: Record<AlertSeverity, string> = {
+  LOW_STOCK: 'Low Stock',
+  OUT_OF_STOCK: 'Out of Stock'
+};
+
+const ITEM_TYPE_LABELS: Record<DashboardItemType, string> = {
+  RAW_MATERIAL: 'Raw Material',
+  FINAL_PRODUCT: 'Final Product'
+};
+
+const ORDER_STATUS_LABELS: Record<DashboardOrderStatus, string> = {
+  DRAFT: 'Draft',
+  PENDING: 'Pending',
+  CONFIRMED: 'Confirmed',
+  IN_PRODUCTION: 'In Production',
+  READY: 'Ready',
+  DELIVERED: 'Delivered',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+  RETURNED: 'Returned'
+};
+
+const PRODUCTION_STATUS_LABELS: Record<DashboardProductionStatus, string> = {
+  PLANNED: 'Planned',
+  IN_PROGRESS: 'In Progress',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled'
+};
+
+interface Props {
+  state: MainDashboardState
+  handlers: MainDashboardHandlers
+}
+
+export const MainDashboardView = ({ state, handlers }: Props) => {
+  const renderGrowth = (value: number) => {
+    if (value > 0) return <span>+{value}%</span>;
+    if (value < 0) return <span>{value}%</span>;
+    return <span>0%</span>;
+  };
+
+  return (
+    <main>
+      <header>
+        <div>
+          <Input 
+            type="date" 
+            value={state.localStartDate} 
+            onChange={(e) => handlers.setLocalStartDate(e.target.value)} 
+          />
+          <Input 
+            type="date" 
+            value={state.localEndDate} 
+            onChange={(e) => handlers.setLocalEndDate(e.target.value)} 
+          />
+          <Button onClick={handlers.handleApplyDates}>Apply Period</Button>
+        </div>
+      </header>
+
+      {/* KPI Matrix */}
+      <section>
+        <h2>Financial KPIs</h2>
+        {state.kpisLoading ? (
+          <p>Loading KPIs...</p>
+        ) : !state.kpis ? (
+          <p>No KPI data available.</p>
+        ) : (
+          <div>
+            <Card>
+              <CardHeader><CardTitle>Total Sales</CardTitle></CardHeader>
+              <CardContent>
+                <h3>{state.kpis.totalSales}</h3>
+                <p>Growth: {renderGrowth(state.kpis.totalSalesGrowth)}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>Total Expenses</CardTitle></CardHeader>
+              <CardContent>
+                <h3>{state.kpis.totalExpenses}</h3>
+                <p>Growth: {renderGrowth(state.kpis.totalExpensesGrowth)}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>Total Salaries</CardTitle></CardHeader>
+              <CardContent>
+                <h3>{state.kpis.totalSalaries}</h3>
+                <p>Growth: {renderGrowth(state.kpis.totalSalariesGrowth)}</p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>Net Profit</CardTitle></CardHeader>
+              <CardContent>
+                <h3>{state.kpis.netProfit}</h3>
+                <p>Growth: {renderGrowth(state.kpis.netProfitGrowth)}</p>
+              </CardContent>
+            </Card>
+          </div>
+        )}
+      </section>
+
+      {/* Analytics & Financial Activity */}
+      <section>
+        <div>
+          <h2>Sales vs Expenses</h2>
+          {state.chartLoading ? (
+            <p>Loading chart data...</p>
+          ) : state.chartData.length === 0 ? (
+            <p>No data for selected period.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Sales</th>
+                  <th>Expenses</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.chartData.map((dp) => (
+                  <tr key={dp.date}>
+                    <td>{dp.date}</td>
+                    <td>{dp.sales}</td>
+                    <td>{dp.expenses}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        <div>
+          <h2>Recent Payment Activity</h2>
+          {state.paymentLoading ? (
+            <p>Loading payments...</p>
+          ) : state.paymentFeed.length === 0 ? (
+            <p>No recent payments.</p>
+          ) : (
+            <ul>
+              {state.paymentFeed.map((payment) => (
+                <li key={payment.activity_id}>
+                  <Badge variant={payment.direction === 'INBOUND' ? 'default' : 'destructive'}>
+                    {TRANSACTION_DIRECTION_LABELS[payment.direction]}
+                  </Badge>
+                  <span>{payment.entity_name}</span>
+                  <span>{new Date(payment.timestamp).toLocaleString()}</span>
+                  <span>{payment.amount}</span>
+                  <span>{payment.method}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {/* Factory Operations Overview */}
+      <section>
+        <div>
+          <h2>Order Workflow</h2>
+          {state.workflowLoading ? (
+            <p>Loading workflows...</p>
+          ) : state.orderWorkflow.length === 0 ? (
+            <p>No active orders.</p>
+          ) : (
+            <ul>
+              {state.orderWorkflow.map((ow) => (
+                <li key={ow.status}>
+                  <span>{ORDER_STATUS_LABELS[ow.status]}: </span>
+                  <strong>{ow.count}</strong>
+                  <Button variant="outline" onClick={() => handlers.viewOrderStatus(ow.status)}>
+                    View
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div>
+          <h2>Inventory Alerts</h2>
+          {state.alertsLoading ? (
+            <p>Loading alerts...</p>
+          ) : state.inventoryAlerts.length === 0 ? (
+            <p>Stock levels are healthy.</p>
+          ) : (
+            <ul>
+              {state.inventoryAlerts.map((alert) => (
+                <li key={alert.item_id}>
+                  <Badge variant={alert.severity === 'OUT_OF_STOCK' ? 'destructive' : 'secondary'}>
+                    {ALERT_SEVERITY_LABELS[alert.severity]}
+                  </Badge>
+                  <span>[{ITEM_TYPE_LABELS[alert.item_type]}] {alert.item_name} ({alert.item_code})</span>
+                  <span>Qty: {alert.current_quantity} / Min: {alert.threshold}</span>
+                  <Button onClick={() => handlers.handleReplenish(alert)}>
+                    Replenish
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div>
+          <h2>Floor Operations</h2>
+          <Tabs defaultValue="ATTENDANCE">
+            <TabsList>
+              <TabsTrigger value="ATTENDANCE">Attendance</TabsTrigger>
+              <TabsTrigger value="PRODUCTION">Production</TabsTrigger>
+            </TabsList>
+            <TabsContent value="ATTENDANCE">
+              {state.floorLoading ? (
+                <p>Loading attendance...</p>
+              ) : !state.attendance ? (
+                <p>No attendance data.</p>
+              ) : (
+                <ul>
+                  <li>Present: {state.attendance.present}</li>
+                  <li>Absent: {state.attendance.absent}</li>
+                  <li>Late: {state.attendance.late}</li>
+                  <li>On Leave: {state.attendance.onLeave}</li>
+                </ul>
+              )}
+            </TabsContent>
+            <TabsContent value="PRODUCTION">
+              {state.floorLoading ? (
+                <p>Loading production...</p>
+              ) : state.production.length === 0 ? (
+                <p>No active production runs.</p>
+              ) : (
+                <ul>
+                  {state.production.map((prod) => (
+                    <li key={prod.production_id}>
+                      <span>{prod.product_name}</span>
+                      <span>Planned: {prod.planned_qty}</span>
+                      <span>Produced: {prod.produced_qty}</span>
+                      <Badge>{PRODUCTION_STATUS_LABELS[prod.status]}</Badge>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </TabsContent>
+          </Tabs>
+        </div>
+      </section>
+
+      {/* System Navigation Directory */}
+      <details>
+        <summary>System Navigation Directory</summary>
+        <nav>
+          <h3>CRM & Sales</h3>
+          <Button onClick={() => handlers.navigation.toCustomerList()}>Customers</Button>
+          <Button onClick={() => handlers.navigation.toCustomerList({ category: 'VIP', paymentStatus: 'UNPAID', debtLevel: 'HIGH' })}>Filtered Customers</Button>
+          <Button onClick={() => handlers.navigation.toOrderList()}>Orders</Button>
+          <Button onClick={() => handlers.navigation.toReturnList()}>Returns</Button>
+          <Button onClick={() => handlers.navigation.toReturnList({ type: 'CUSTOMER_RETURN' })}>Customer Returns</Button>
+          <Button onClick={() => handlers.navigation.toReturnList({ status: 'DRAFT' })}>Draft Returns</Button>
+          <Button onClick={() => handlers.navigation.toReturnList({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Returns by Date</Button>
+
+          <h3>Inventory & Supply Chain</h3>
+          <Button onClick={() => handlers.navigation.toSupplierList()}>Suppliers</Button>
+          <Button onClick={() => handlers.navigation.toSupplierList({ status: 'ACTIVE' })}>Active Suppliers</Button>
+          <Button onClick={() => handlers.navigation.toRawMaterialList()}>Raw Materials</Button>
+          <Button onClick={() => handlers.navigation.toRawMaterialList({ materialType: 'METAL', supplierId: 'id', stockStatus: 'LOW_STOCK' })}>Filtered Materials</Button>
+          <Button onClick={() => handlers.navigation.toMaterialPurchaseList()}>Purchases</Button>
+          <Button onClick={() => handlers.navigation.toMaterialPurchaseList({ supplierId: 'id' })}>Purchases by Supplier</Button>
+          <Button onClick={() => handlers.navigation.toMaterialPurchaseList({ paymentStatus: 'UNPAID' })}>Unpaid Purchases</Button>
+          <Button onClick={() => handlers.navigation.toMaterialPurchaseList({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Purchases by Date</Button>
+          <Button onClick={() => handlers.navigation.toFinalProductList()}>Products</Button>
+          <Button onClick={() => handlers.navigation.toFinalProductList({ category: 'ELECTRONICS' })}>Products by Category</Button>
+          <Button onClick={() => handlers.navigation.toFinalProductList({ status: 'ACTIVE' })}>Active Products</Button>
+          <Button onClick={() => handlers.navigation.toFinalProductList({ stockLevel: 'LOW' })}>Low Stock Products</Button>
+          <Button onClick={() => handlers.navigation.toInventoryMovementLog()}>Movements</Button>
+          <Button onClick={() => handlers.navigation.toInventoryMovementLog({ itemType: 'RAW_MATERIAL' })}>Raw Material Movements</Button>
+          <Button onClick={() => handlers.navigation.toInventoryMovementLog({ movementType: 'PURCHASE' })}>Purchase Movements</Button>
+          <Button onClick={() => handlers.navigation.toInventoryMovementLog({ rawMaterialId: 'id' })}>Movements by Material</Button>
+          <Button onClick={() => handlers.navigation.toInventoryMovementLog({ finalProductId: 'id' })}>Movements by Product</Button>
+          <Button onClick={() => handlers.navigation.toInventoryMovementLog({ userId: 'id' })}>Movements by User</Button>
+          <Button onClick={() => handlers.navigation.toDamagedInventoryList()}>Damages</Button>
+          <Button onClick={() => handlers.navigation.toDamagedInventoryList({ itemType: 'RAW_MATERIAL' })}>Material Damages</Button>
+          <Button onClick={() => handlers.navigation.toDamagedInventoryList({ responsibleEmployeeId: 'id' })}>Damages by Employee</Button>
+          <Button onClick={() => handlers.navigation.toDamagedInventoryList({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Damages by Date</Button>
+
+          <h3>Production</h3>
+          <Button onClick={() => handlers.navigation.toProductionOrderList()}>Production Orders</Button>
+          <Button onClick={() => handlers.navigation.toProductionOrderList({ status: 'IN_PROGRESS' })}>Active Production</Button>
+          <Button onClick={() => handlers.navigation.toProductionOrderList({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Production by Date</Button>
+
+          <h3>HR & Payroll</h3>
+          <Button onClick={() => handlers.navigation.toEmployeeList()}>Employees</Button>
+          <Button onClick={() => handlers.navigation.toEmployeeList({ department: 'IT', position: 'DEV', shiftId: 'id', status: 'ACTIVE' })}>Filtered Employees</Button>
+          <Button onClick={() => handlers.navigation.toAttendanceDashboard()}>Attendance Dash</Button>
+          <Button onClick={() => handlers.navigation.toAttendanceRecords()}>Attendance Records</Button>
+          <Button onClick={() => handlers.navigation.toAttendanceRecords({ employeeId: 'id' })}>Records by Employee</Button>
+          <Button onClick={() => handlers.navigation.toAttendanceRecords({ status: 'PRESENT' })}>Present Records</Button>
+          <Button onClick={() => handlers.navigation.toAttendanceRecords({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Records by Date</Button>
+          <Button onClick={() => handlers.navigation.toPayrollList()}>Payroll</Button>
+          <Button onClick={() => handlers.navigation.toPayrollList({ periodYear: '2023', periodMonth: '10' })}>Payroll by Period</Button>
+          <Button onClick={() => handlers.navigation.toPayrollList({ employeeId: 'id' })}>Payroll by Employee</Button>
+          <Button onClick={() => handlers.navigation.toPayrollList({ paymentStatus: 'UNPAID' })}>Unpaid Payroll</Button>
+          <Button onClick={() => handlers.navigation.toPayrollList({ department: 'HR' })}>Payroll by Dept</Button>
+
+          <h3>Finance & Accounting</h3>
+          <Button onClick={() => handlers.navigation.toExpenseList()}>Expenses</Button>
+          <Button onClick={() => handlers.navigation.toExpenseList({ category: 'EXTERNAL' })}>External Expenses</Button>
+          <Button onClick={() => handlers.navigation.toExpenseList({ sourceType: 'MANUAL' })}>Manual Expenses</Button>
+          <Button onClick={() => handlers.navigation.toExpenseList({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Expenses by Date</Button>
+          <Button onClick={() => handlers.navigation.toRevenueList()}>Revenue</Button>
+          <Button onClick={() => handlers.navigation.toRevenueList({ sourceType: 'MANUAL_REVENUE' })}>Manual Revenue</Button>
+          <Button onClick={() => handlers.navigation.toRevenueList({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Revenue by Date</Button>
+
+          <h3>Reports</h3>
+          <Button onClick={() => handlers.navigation.toSalesReports()}>Sales Reports</Button>
+          <Button onClick={() => handlers.navigation.toSalesReports({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Sales Reports by Date</Button>
+          <Button onClick={() => handlers.navigation.toSalesReports({ startDate: '2023-01-01', endDate: '2023-01-31', comparisonStartDate: '2022-01-01', comparisonEndDate: '2022-01-31' })}>Sales Comparison</Button>
+          <Button onClick={() => handlers.navigation.toInventoryReports()}>Inventory Reports</Button>
+          <Button onClick={() => handlers.navigation.toInventoryReports({ itemType: 'RAW_MATERIAL' })}>Material Reports</Button>
+          <Button onClick={() => handlers.navigation.toInventoryReports({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Inventory by Date</Button>
+          <Button onClick={() => handlers.navigation.toPayrollReports({ periodYear: '2023', periodMonth: '10' })}>Payroll Reports by Period</Button>
+          <Button onClick={() => handlers.navigation.toProfitLossReport()}>P&L Report</Button>
+          <Button onClick={() => handlers.navigation.toProfitLossReport({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>P&L by Date</Button>
+
+          <h3>System & Admin</h3>
+          <Button onClick={() => handlers.navigation.toNotifications()}>Notifications</Button>
+          <Button onClick={() => handlers.navigation.toNotifications({ type: 'GENERAL' })}>General Notifications</Button>
+          <Button onClick={() => handlers.navigation.toNotifications({ readStatus: 'UNREAD' })}>Unread Notifications</Button>
+          <Button onClick={() => handlers.navigation.toGeneralSettings()}>General Settings</Button>
+          <Button onClick={() => handlers.navigation.toUserManagement()}>Users</Button>
+          <Button onClick={() => handlers.navigation.toUserManagement({ role: 'ADMIN' })}>Admin Users</Button>
+          <Button onClick={() => handlers.navigation.toUserManagement({ status: 'ACTIVE' })}>Active Users</Button>
+          <Button onClick={() => handlers.navigation.toAccessRequests()}>Access Requests</Button>
+          <Button onClick={() => handlers.navigation.toAccessRequests({ requestType: 'PASSWORD_RESET' })}>Reset Requests</Button>
+          <Button onClick={() => handlers.navigation.toAccessRequests({ status: 'PENDING' })}>Pending Requests</Button>
+          <Button onClick={() => handlers.navigation.toSecuritySettings()}>Security Settings</Button>
+          <Button onClick={() => handlers.navigation.toAuditLogs()}>Audit Logs</Button>
+          <Button onClick={() => handlers.navigation.toAuditLogs({ userId: 'id' })}>Logs by User</Button>
+          <Button onClick={() => handlers.navigation.toAuditLogs({ actionType: 'LOGIN' })}>Login Logs</Button>
+          <Button onClick={() => handlers.navigation.toAuditLogs({ entityType: 'salesorder' })}>Order Logs</Button>
+          <Button onClick={() => handlers.navigation.toAuditLogs({ startDate: state.resolvedDates.startDate, endDate: state.resolvedDates.endDate })}>Logs by Date</Button>
+          <Button onClick={() => handlers.navigation.toBackupRestore()}>Backups</Button>
+          <Button onClick={() => handlers.navigation.toBackupRestore({ snapshotId: 'id' })}>View Backup Snapshot</Button>
+        </nav>
+      </details>
+    </main>
+  );
+}

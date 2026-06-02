@@ -1,0 +1,265 @@
+'use client'
+
+import React from 'react';
+import type { ProductionStatus } from '@/backend/actions/ProductionOrderCreate';
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { ProductionOrderCreateState, ProductionOrderCreateHandlers } from '@/backend/hooks/useProductionOrderCreate';
+
+// ===== 枚举映射 =====
+const PRODUCTION_STATUS_LABELS: Record<ProductionStatus, string> = {
+  PLANNED: 'Planned',
+  IN_PROGRESS: 'In Progress',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+};
+
+interface Props {
+  state: ProductionOrderCreateState;
+  handlers: ProductionOrderCreateHandlers;
+}
+
+export const ProductionOrderCreateView = ({ state, handlers }: Props) => {
+  const {
+    isLoading,
+    isSubmitting,
+    products,
+    materials,
+    formData,
+    selectedProduct,
+    materialsValidation,
+    availableEmployees,
+    assignedEmployees,
+    isValid,
+  } = state;
+
+  const {
+    handleFormChange,
+    handleAddMaterialRow,
+    handleUpdateMaterialRow,
+    handleRemoveMaterialRow,
+    handleAssignEmployee,
+    handleUnassignEmployee,
+    handleSubmit,
+    handleCancel,
+  } = handlers;
+
+  if (isLoading) {
+    return <div>Loading production resources...</div>;
+  }
+
+  return (
+    <main>
+      <header>
+        <h1>New Production Order</h1>
+        <Badge>{PRODUCTION_STATUS_LABELS['PLANNED']}</Badge>
+      </header>
+
+      <section>
+        <h2>General Information</h2>
+        
+        <div>
+          <label>Target Product</label>
+          <Select 
+            value={formData.finalproduct_id} 
+            onValueChange={(val) => handleFormChange('finalproduct_id', val)}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select a final product" />
+            </SelectTrigger>
+            <SelectContent>
+              {products.map(product => (
+                <SelectItem key={product.finalproduct_id} value={product.finalproduct_id}>
+                  {product.finalproduct_code} - {product.finalproduct_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div>
+          <label>Current Stock</label>
+          <div>
+            {selectedProduct ? `${selectedProduct.finalproduct_quantity} units` : '-'}
+          </div>
+        </div>
+
+        <div>
+          <label>Planned Quantity</label>
+          <Input 
+            type="number" 
+            min={0}
+            value={formData.production_plannedQuantity || ''} 
+            onChange={(e) => handleFormChange('production_plannedQuantity', Number(e.target.value))}
+          />
+        </div>
+
+        <div>
+          <label>Production Date</label>
+          <Input 
+            type="date" 
+            value={formData.production_date} 
+            onChange={(e) => handleFormChange('production_date', e.target.value)}
+          />
+        </div>
+      </section>
+
+      <section>
+        <h2>Raw Material Requirements & Validation</h2>
+        
+        {formData.production_materials.length > 0 && (
+          <Alert variant={materialsValidation.allSufficient ? "default" : "destructive"}>
+            <AlertTitle>Validation Status</AlertTitle>
+            <AlertDescription>
+              {materialsValidation.allSufficient 
+                ? "All materials sufficient for planned quantity." 
+                : "Warning: Insufficient materials for planned quantity. Order can be planned but cannot start."}
+            </AlertDescription>
+          </Alert>
+        )}
+
+        <Button onClick={handleAddMaterialRow} disabled={isSubmitting}>
+          Add Material Requirement
+        </Button>
+
+        {formData.production_materials.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Material</TableHead>
+                <TableHead>Required Qty</TableHead>
+                <TableHead>Unit</TableHead>
+                <TableHead>Available Stock</TableHead>
+                <TableHead>Projected Balance</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Action</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {materialsValidation.rows.map((row, index) => (
+                <TableRow key={index}>
+                  <TableCell>
+                    <Select 
+                      value={row.rawmaterial_id} 
+                      onValueChange={(val) => handleUpdateMaterialRow(index, 'rawmaterial_id', val)}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select material" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {materials.map(mat => (
+                          <SelectItem key={mat.rawmaterial_id} value={mat.rawmaterial_id}>
+                            {mat.rawmaterial_code} - {mat.rawmaterial_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </TableCell>
+                  <TableCell>
+                    <Input 
+                      type="number"
+                      min={0}
+                      value={row.material_plannedQuantity || ''}
+                      onChange={(e) => handleUpdateMaterialRow(index, 'material_plannedQuantity', Number(e.target.value))}
+                    />
+                  </TableCell>
+                  <TableCell>{row.unit}</TableCell>
+                  <TableCell>{row.currentStock}</TableCell>
+                  <TableCell>{row.projected}</TableCell>
+                  <TableCell>
+                    {row.rawmaterial_id ? (
+                      <Badge variant={row.isSufficient ? "default" : "destructive"}>
+                        {row.isSufficient ? 'Sufficient' : 'Insufficient'}
+                      </Badge>
+                    ) : '-'}
+                  </TableCell>
+                  <TableCell>
+                    <Button 
+                      variant="destructive" 
+                      onClick={() => handleRemoveMaterialRow(index)}
+                      disabled={isSubmitting}
+                    >
+                      Remove
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <div>No materials added. Please add at least one material requirement.</div>
+        )}
+      </section>
+
+      <section>
+        <div>
+          <h2>Employee Assignment</h2>
+          <div>
+            <div>
+              <h3>Available Employees</h3>
+              <ul>
+                {availableEmployees.length === 0 && <li>No available employees</li>}
+                {availableEmployees.map(emp => (
+                  <li key={emp.employee_id}>
+                    {emp.employee_name} ({emp.employee_code}) - {emp.employee_position}
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => handleAssignEmployee(emp.employee_id)}
+                      disabled={isSubmitting}
+                    >
+                      Assign
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3>Assigned Employees</h3>
+              <ul>
+                {assignedEmployees.length === 0 && <li>No assigned employees</li>}
+                {assignedEmployees.map(emp => (
+                  <li key={emp.employee_id}>
+                    {emp.employee_name} ({emp.employee_code})
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={() => handleUnassignEmployee(emp.employee_id)}
+                      disabled={isSubmitting}
+                    >
+                      Unassign
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h2>Additional Details</h2>
+          <label>Notes</label>
+          <Textarea 
+            value={formData.production_notes || ''} 
+            onChange={(e) => handleFormChange('production_notes', e.target.value)}
+            placeholder="Operational instructions or specific production parameters..."
+          />
+        </div>
+      </section>
+
+      <footer>
+        <Button variant="outline" onClick={handleCancel} disabled={isSubmitting}>
+          Cancel
+        </Button>
+        <Button onClick={handleSubmit} disabled={!isValid || isSubmitting}>
+          {isSubmitting ? 'Saving...' : 'Create Production Order'}
+        </Button>
+      </footer>
+    </main>
+  );
+};

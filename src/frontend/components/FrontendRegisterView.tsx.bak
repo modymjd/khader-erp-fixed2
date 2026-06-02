@@ -1,0 +1,140 @@
+'use client'
+
+import React from 'react';
+import type { 
+  AccessRequestStatus,
+  AccessRequestType,
+  SystemUserRole,
+  AuditActionType
+} from '@/frontend/actions/FrontendRegister';
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import type { FrontendRegisterState, FrontendRegisterHandlers } from '@/frontend/hooks/useFrontendRegister';
+
+// ===== 枚举映射 =====
+const ACCESS_REQUEST_STATUS_LABELS: Record<AccessRequestStatus, string> = {
+  PENDING: 'Pending Approval',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+};
+
+const ACCESS_REQUEST_TYPE_LABELS: Record<AccessRequestType, string> = {
+  FRONTEND_REGISTER: 'Frontend Register',
+  BACKEND_REGISTER: 'Backend Register',
+  PASSWORD_RESET: 'Password Reset',
+};
+
+const SYSTEM_USER_ROLE_LABELS: Record<SystemUserRole, string> = {
+  EMPLOYEE: 'Employee',
+};
+
+const AUDIT_ACTION_TYPE_LABELS: Record<AuditActionType, string> = {
+  CREATE: 'Create',
+};
+
+interface Props {
+  state: FrontendRegisterState;
+  handlers: FrontendRegisterHandlers;
+}
+
+export const FrontendRegisterView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      <div>
+        <Button 
+          variant={state.language === 'ar' ? 'default' : 'outline'} 
+          onClick={() => handlers.handleLanguageToggle('ar')}
+        >
+          AR
+        </Button>
+        <Button 
+          variant={state.language === 'en' ? 'default' : 'outline'} 
+          onClick={() => handlers.handleLanguageToggle('en')}
+        >
+          EN
+        </Button>
+      </div>
+
+      <div>
+        <div>
+          <div>
+            <h2>PERSONNEL AUTHORIZATION</h2>
+            <p>Initialize system access request protocol</p>
+          </div>
+
+          <div>
+            <div>
+              <Label>EMPLOYEE ID</Label>
+              <Input 
+                type="text" 
+                value={state.formData.employee_code} 
+                onChange={(e) => handlers.handleFormChange('employee_code', e.target.value)} 
+              />
+            </div>
+            
+            <div>
+              <Label>ACCOUNT DESIGNATION</Label>
+              <Input 
+                type="text" 
+                value={state.formData.account_designation} 
+                onChange={(e) => handlers.handleFormChange('account_designation', e.target.value)} 
+              />
+            </div>
+
+            <div>
+              <Label>SECURE COMMUNICATION (EMAIL)</Label>
+              <Input 
+                type="email" 
+                value={state.formData.email_address} 
+                onChange={(e) => handlers.handleFormChange('email_address', e.target.value)} 
+              />
+            </div>
+
+            <div>
+              <Label>ACCESS KEY (PASSWORD)</Label>
+              <Input 
+                type="password" 
+                value={state.formData.access_key} 
+                onChange={(e) => handlers.handleFormChange('access_key', e.target.value)} 
+              />
+            </div>
+          </div>
+
+          <div>
+            <Button disabled={state.isSubmitting} onClick={handlers.handleSubmit}>
+              SUBMIT AUTHORIZATION REQUEST
+            </Button>
+          </div>
+
+          <div>
+            <span>ALREADY HOLD CLEARANCE?</span>
+            <Button variant="ghost" onClick={handlers.navigateToLogin}>
+              AUTHENTICATE
+            </Button>
+          </div>
+        </div>
+
+        <div>
+          <div>
+            <div></div>
+            <h2>KHADER FACTORY MASTER CONTROL</h2>
+          </div>
+
+          <div>
+            <div></div>
+            <h3>IDENTITY VERIFICATION PROTOCOL</h3>
+            <p>
+              The system will automatically cross-reference the submitted Employee ID and Email against active master data. A confirmed cryptographic match will auto-link your profile. Unmatched or new entries will default to a PENDING_APPROVAL state requiring central administrator clearance. All requests are strictly logged in the audit registry.
+            </p>
+          </div>
+
+          <div>
+            <div></div>
+            <span>SECURE UPLINK ESTABLISHED</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

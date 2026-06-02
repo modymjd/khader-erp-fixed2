@@ -1,0 +1,217 @@
+'use client'
+
+import React from 'react'
+import type { FinalProductStatus, StockLevelFilter } from '@/backend/actions/FinalProductList'
+import type { FinalProductListState, FinalProductListHandlers } from '@/backend/hooks/useFinalProductList'
+
+// Shadcn UI components
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table'
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+
+interface Props {
+  state: FinalProductListState
+  handlers: FinalProductListHandlers
+}
+
+export const FinalProductListView = ({ state, handlers }: Props) => {
+  return (
+    <div>
+      {/* 1. Page Header Module */}
+      <section>
+        <Button onClick={handlers.handleCreate}>Create Product</Button>
+      </section>
+
+      {/* 2. Quick Insights / KPI Dashboard Module */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Total Active</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.isLoadingKpis ? 'Loading...' : state.kpis?.kpi_totalActive}
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle>Discontinued</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.isLoadingKpis ? 'Loading...' : state.kpis?.kpi_totalDiscontinued}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Low Stock Alerts</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.isLoadingKpis ? 'Loading...' : state.kpis?.kpi_lowStockCount}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Total Valuation</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {state.isLoadingKpis ? 'Loading...' : state.kpis?.kpi_totalFinancialValue.toFixed(2)}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 3. Control & Filter Toolbar Module */}
+      <section>
+        <Input 
+          value={state.keyword}
+          onChange={handlers.handleKeywordChange}
+          onCompositionStart={handlers.handleCompositionStart}
+          onCompositionEnd={handlers.handleCompositionEnd}
+          placeholder="Search product code or name..."
+        />
+        
+        <Select value={state.category} onValueChange={handlers.handleCategoryChange}>
+          <SelectTrigger>
+            <SelectValue placeholder="Select Category" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__ALL__">All Categories</SelectItem>
+            {state.categoryOptions.map(cat => (
+              <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={state.status} onValueChange={(val) => handlers.handleStatusChange(val as any)}>
+          <SelectTrigger>
+            <SelectValue placeholder="Commercial Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__ALL__">All Statuses</SelectItem>
+            {(Object.keys(state.STATUS_LABELS) as Array<keyof typeof state.STATUS_LABELS>).map(key => (
+              <SelectItem key={key} value={key}>{state.STATUS_LABELS[key]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select value={state.stockLevel} onValueChange={(val) => handlers.handleStockLevelChange(val as StockLevelFilter)}>
+          <SelectTrigger>
+            <SelectValue placeholder="Stock Level" />
+          </SelectTrigger>
+          <SelectContent>
+            {(Object.keys(state.STOCK_FILTER_LABELS) as StockLevelFilter[]).map(key => (
+              <SelectItem key={key} value={key}>{state.STOCK_FILTER_LABELS[key]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Button onClick={handlers.handleReset} variant="outline">Reset Filters</Button>
+        <Button variant="secondary" disabled>Export</Button>
+        <Button variant="secondary" disabled>Columns</Button>
+      </section>
+
+      {/* 4. Core Data Matrix Module */}
+      <section>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Product ID / Code</TableHead>
+              <TableHead>Product Name</TableHead>
+              <TableHead>Category</TableHead>
+              <TableHead>Unit Price | Total Value</TableHead>
+              <TableHead>Qty | Threshold</TableHead>
+              <TableHead>Stock Health</TableHead>
+              <TableHead>Commercial Status</TableHead>
+              <TableHead>Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {state.isLoadingList ? (
+              <TableRow>
+                <TableCell>Loading products...</TableCell>
+              </TableRow>
+            ) : state.list.length === 0 ? (
+              <TableRow>
+                <TableCell>No products found matching the criteria.</TableCell>
+              </TableRow>
+            ) : (
+              state.list.map((item) => (
+                <TableRow key={item.finalproduct_id}>
+                  <TableCell>{item.finalproduct_productCode}</TableCell>
+                  <TableCell>{item.finalproduct_name}</TableCell>
+                  <TableCell>{item.finalproduct_category || 'N/A'}</TableCell>
+                  <TableCell>
+                    {item.finalproduct_unitPrice.toFixed(2)} | {item.finalproduct_totalValue.toFixed(2)}
+                  </TableCell>
+                  <TableCell>
+                    {item.finalproduct_quantity.toFixed(3)} | {item.finalproduct_lowStockThreshold.toFixed(3)}
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={item.finalproduct_stockHealth === 'NORMAL' ? 'default' : 'destructive'}>
+                      {state.STOCK_LEVEL_LABELS[item.finalproduct_stockHealth]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={item.finalproduct_status === 'ACTIVE' ? 'default' : 'secondary'}>
+                      {state.STATUS_LABELS[item.finalproduct_status]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <Button onClick={() => handlers.handleView(item.finalproduct_id)} variant="ghost" size="sm">
+                      View
+                    </Button>
+                    <Button onClick={() => handlers.handleEdit(item.finalproduct_id)} variant="ghost" size="sm">
+                      Edit
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </section>
+
+      {/* 5. Pagination & Footer Module */}
+      <section>
+        <span>
+          Showing {state.startRecord} - {state.endRecord} of {state.total} products
+        </span>
+        
+        <Select value={state.pageSize.toString()} onValueChange={handlers.handlePageSizeChange}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="20">20 / page</SelectItem>
+            <SelectItem value="50">50 / page</SelectItem>
+            <SelectItem value="100">100 / page</SelectItem>
+          </SelectContent>
+        </Select>
+
+        <Button 
+          onClick={() => handlers.setPage((prev) => Math.max(1, prev - 1))}
+          disabled={state.page <= 1 || state.isLoadingList}
+          variant="outline"
+        >
+          Previous
+        </Button>
+        
+        <span>
+          Page {state.page} of {state.totalPages}
+        </span>
+        
+        <Button 
+          onClick={() => handlers.setPage((prev) => Math.min(state.totalPages, prev + 1))}
+          disabled={state.page >= state.totalPages || state.isLoadingList}
+          variant="outline"
+        >
+          Next
+        </Button>
+      </section>
+    </div>
+  )
+}

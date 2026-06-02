@@ -1,0 +1,409 @@
+/* 1. Google Fonts import (if needed) */
+@import url("https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=Tajawal:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;500;600;700&display=swap");
+
+/* 2. Tailwind v4 entry — replaces @tailwind base/components/utilities */
+@import "tailwindcss";
+
+/* 3. @theme block — design tokens that become Tailwind utility classes */
+@theme {
+  /* Colors */
+  --color-background: #f8fafc; /* page root background; ultra-soft slate-tinted white */
+  --color-foreground: #0f172a; /* primary text on background; deep slate, avoiding harsh #000 */
+  --color-primary: #0ea5e9; /* main CTA, active states, key highlights; clear light blue */
+  --color-primary-foreground: #f8fafc; /* text/icon on primary color; soft white */
+  --color-secondary: #e2e8f0; /* secondary actions, supporting UI; neutral soft slate */
+  --color-secondary-foreground: #1e293b; /* text/icon on secondary color */
+  --color-accent: #e0f2fe; /* decorative highlights, hover glows, badges */
+  --color-accent-foreground: #0284c7; /* text/icon on accent color */
+  --color-muted: #f1f5f9; /* disabled states, placeholder backgrounds */
+  --color-muted-foreground: #64748b; /* secondary/tertiary text, captions; medium slate */
+  --color-destructive: #ef4444; /* errors, delete actions */
+  --color-destructive-foreground: #f8fafc; /* text on destructive */
+  --color-card: #fbfcfd; /* card surface; ultra-subtle contrast from background */
+  --color-card-foreground: #0f172a; /* text on card */
+  --color-popover: #fbfcfd; /* dropdown/tooltip surface */
+  --color-popover-foreground: #0f172a; /* text on popover */
+  --color-border: #e2e8f0; /* default border; used extremely sparingly */
+  --color-input: #f8fafc; /* input field background */
+  --color-ring: #7dd3fc; /* focus ring; soft light blue glow */
+
+  /* Fonts */
+  --font-display: "Cairo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-header: "Tajawal", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --font-body: "Noto Kufi Arabic", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+
+  /* Radius */
+  --radius-none: 0px;
+  --radius-sm: 8px;
+  --radius-base: 16px;
+  --radius-lg: 32px;
+  --radius-full: 9999px;
+
+  /* Shadows */
+  --shadow-card: 0 8px 32px rgba(15, 23, 42, 0.03);
+  --shadow-card-sm: 0 4px 16px rgba(15, 23, 42, 0.02);
+  --shadow-card-lg: 0 16px 48px rgba(14, 165, 233, 0.05);
+  --shadow-glow: 0 0 0 4px rgba(125, 211, 252, 0.2);
+
+  /* Motion / Transitions */
+  --transition-base: 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-slow: 500ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Animations */
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-fade-in-up: fade-in-up 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* 4. @layer base — global resets, :root vars for non-Tailwind values, body styles */
+@layer base {
+  :root {
+    /* shadcn/ui-compatible semantic vars (direct values; no hsl(var(--)) pattern) */
+    --background: #f8fafc;
+    --foreground: #0f172a;
+
+    --card: #fbfcfd;
+    --card-foreground: #0f172a;
+
+    --popover: #fbfcfd;
+    --popover-foreground: #0f172a;
+
+    --primary: #0ea5e9;
+    --primary-foreground: #f8fafc;
+
+    --secondary: #e2e8f0;
+    --secondary-foreground: #1e293b;
+
+    --muted: #f1f5f9;
+    --muted-foreground: #64748b;
+
+    --accent: #e0f2fe;
+    --accent-foreground: #0284c7;
+
+    --destructive: #ef4444;
+    --destructive-foreground: #f8fafc;
+
+    --border: #e2e8f0;
+    --input: #f8fafc;
+    --ring: #7dd3fc;
+
+    /* Radii */
+    --radius: 16px;
+
+    /* Non-Tailwind complex values / patterns */
+    --ambient-grid-size: 40px;
+    --ambient-grid-line: rgba(15, 23, 42, 0.1);
+
+    /* Opacity caps for overlay elements */
+    --opacity-grain-cap: 0.02;
+    --opacity-scanlines-cap: 0.03;
+    --opacity-grid-cap: 0.03;
+
+    /* Focus glow (accessibility) */
+    --focus-glow: 0 0 0 4px rgba(125, 211, 252, 0.4);
+  }
+
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    border-color: theme(--color-border);
+  }
+
+  html {
+    color-scheme: light;
+    direction: rtl;
+    text-rendering: optimizeLegibility;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    font-feature-settings: "kern" 1, "liga" 1, "clig" 1;
+    font-kerning: normal;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100%;
+    background-color: theme(--color-background);
+    color: theme(--color-foreground);
+    font-family: theme(--font-body);
+    line-height: 1.8;
+  }
+
+  /* Typography defaults (keep ligatures; avoid letter-spacing on Arabic by default) */
+  h1,
+  h2,
+  h3 {
+    font-family: theme(--font-header);
+    letter-spacing: 0;
+  }
+
+  p,
+  li,
+  input,
+  textarea,
+  select,
+  button {
+    letter-spacing: 0; /* enforce tracking-normal baseline for Arabic ligatures */
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+    text-underline-offset: 3px;
+  }
+
+  a:hover {
+    text-decoration: underline;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* Accessible focus style (design system) */
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--focus-glow);
+    transition: box-shadow theme(--transition-fast);
+  }
+
+  /* Form elements baseline */
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* Scrollbar (subtle, modern, low-contrast) */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(100, 116, 139, 0.35);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: rgba(100, 116, 139, 0.5);
+  }
+
+  /* Reduced motion (design system) */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* 5. @keyframes — referenced by @theme animations */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes fade-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 6. @layer utilities — custom utility classes */
+@layer utilities {
+  /* Overlays / textures (use as absolute inset-0 pointer-events-none) */
+  .overlay-ambient-grid {
+    background-size: var(--ambient-grid-size) var(--ambient-grid-size);
+    background-image: linear-gradient(to right, var(--ambient-grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--ambient-grid-line) 1px, transparent 1px);
+    opacity: 0.03;
+    pointer-events: none;
+  }
+
+  .overlay-azure-wash {
+    background: radial-gradient(circle at top right, theme(--color-primary), transparent 40%);
+    opacity: 0.04;
+    pointer-events: none;
+  }
+
+  /* Enforce Arabic ligature-safe typography (explicit utility) */
+  .arabic-ligatures {
+    letter-spacing: 0 !important;
+    font-variant-ligatures: common-ligatures contextual;
+  }
+
+  /* Tinted icon container (mandatory pattern) */
+  .icon-tinted {
+    width: 3.5rem; /* size-14 */
+    height: 3.5rem;
+    border-radius: theme(--radius-base);
+    background-color: theme(--color-accent);
+    color: theme(--color-accent-foreground);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform theme(--transition-base);
+  }
+
+  .icon-tinted:hover {
+    transform: scale(1.05);
+  }
+
+  /* Card helpers (borderless tonal elevation) */
+  .card-surface {
+    background-color: theme(--color-card);
+    color: theme(--color-card-foreground);
+    border-color: transparent;
+    border-width: 1px;
+    box-shadow: theme(--shadow-card);
+    border-radius: theme(--radius-base);
+  }
+
+  .card-surface-hover {
+    transition: transform theme(--transition-slow), box-shadow theme(--transition-slow);
+  }
+
+  .card-surface-hover:hover {
+    transform: translateY(-0.25rem);
+  }
+
+  .card-feature {
+    background-color: theme(--color-card);
+    color: theme(--color-card-foreground);
+    border-color: transparent;
+    border-width: 1px;
+    box-shadow: theme(--shadow-card);
+    border-radius: theme(--radius-lg);
+    transition: transform theme(--transition-slow), box-shadow theme(--transition-slow);
+  }
+
+  .card-feature:hover {
+    transform: translateY(-0.5rem);
+    box-shadow: theme(--shadow-card-lg);
+  }
+
+  /* Input base (matches design system) */
+  .input-minimal {
+    background-color: theme(--color-input);
+    border-width: 1px;
+    border-style: solid;
+    border-color: theme(--color-border);
+    border-radius: theme(--radius-base);
+    padding: 1rem 1.5rem; /* py-4 px-6 */
+    font-size: 1rem;
+    color: theme(--color-foreground);
+    transition: border-color theme(--transition-base), box-shadow theme(--transition-base),
+      background-color theme(--transition-base);
+  }
+
+  .input-minimal::placeholder {
+    color: theme(--color-muted-foreground);
+  }
+
+  .input-minimal:focus-visible {
+    outline: none;
+    border-color: theme(--color-primary);
+    box-shadow: 0 0 0 4px rgba(125, 211, 252, 0.2);
+  }
+
+  /* Button base (optional helper for non-component usage) */
+  .btn-base {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: theme(--radius-base);
+    font-family: theme(--font-body);
+    font-size: 1rem;
+    font-weight: 600;
+    transition: transform theme(--transition-base), box-shadow theme(--transition-base),
+      background-color theme(--transition-base), color theme(--transition-base), border-color theme(--transition-base);
+    outline: none;
+  }
+
+  .btn-base:disabled {
+    pointer-events: none;
+    opacity: 0.5;
+  }
+
+  .btn-primary {
+    background-color: theme(--color-primary);
+    color: theme(--color-primary-foreground);
+    padding: 1rem 2rem; /* py-4 px-8 */
+  }
+
+  .btn-primary:hover {
+    /* ~hover:bg-primary/90 */
+    background-color: color-mix(in oklab, theme(--color-primary) 90%, white 10%);
+    box-shadow: theme(--shadow-card-sm);
+  }
+
+  .btn-primary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-secondary {
+    background-color: theme(--color-secondary);
+    color: theme(--color-secondary-foreground);
+    padding: 1rem 2rem; /* py-4 px-8 */
+  }
+
+  .btn-secondary:hover {
+    /* ~hover:bg-secondary/80 */
+    background-color: color-mix(in oklab, theme(--color-secondary) 80%, white 20%);
+  }
+
+  .btn-secondary:active {
+    transform: scale(0.98);
+  }
+
+  .btn-ghost {
+    background-color: transparent;
+    border-width: 1px;
+    border-style: solid;
+    border-color: theme(--color-border);
+    color: theme(--color-foreground);
+    padding: 1rem 2rem; /* py-4 px-8 */
+  }
+
+  .btn-ghost:hover {
+    background-color: theme(--color-accent);
+    color: theme(--color-accent-foreground);
+    border-color: transparent;
+  }
+
+  .btn-ghost:active {
+    transform: scale(0.98);
+  }
+}

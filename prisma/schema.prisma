@@ -1,0 +1,830 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../prisma-generated/client"
+  binaryTargets = ["native", "windows", "debian-openssl-3.0.x"]
+}
+
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+enum user_role {
+  ADMIN
+  SALES_MANAGER
+  INVENTORY_MANAGER
+  HR_MANAGER
+  EMPLOYEE
+}
+
+enum user_status {
+  PENDING_APPROVAL
+  ACTIVE
+  INACTIVE
+  LOCKED
+}
+
+enum access_request_type {
+  FRONTEND_REGISTER
+  BACKEND_REGISTER
+  PASSWORD_RESET
+}
+
+enum access_request_status {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum employee_status {
+  ACTIVE
+  INACTIVE
+  TERMINATED
+  ON_LEAVE
+}
+
+enum attendance_status {
+  PRESENT
+  LATE
+  ABSENT
+  EARLY_LEAVE
+}
+
+enum attendance_method {
+  MANUAL
+  QR
+  SELF_SERVICE
+}
+
+enum payroll_payment_status {
+  UNPAID
+  PAID
+}
+
+enum customer_status {
+  ACTIVE
+  INACTIVE
+}
+
+enum customer_payment_status {
+  FULLY_PAID
+  PARTIALLY_PAID
+  UNPAID
+}
+
+enum supplier_status {
+  ACTIVE
+  INACTIVE
+}
+
+enum purchase_payment_status {
+  UNPAID
+  PARTIALLY_PAID
+  FULLY_PAID
+}
+
+enum order_status {
+  DRAFT
+  PENDING
+  CONFIRMED
+  IN_PRODUCTION
+  READY
+  DELIVERED
+  COMPLETED
+  CANCELLED
+  RETURNED
+}
+
+enum order_payment_status {
+  UNPAID
+  PARTIALLY_PAID
+  FULLY_PAID
+}
+
+enum product_status {
+  ACTIVE
+  INACTIVE
+  DISCONTINUED
+}
+
+enum production_status {
+  PLANNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum inventory_item_type {
+  RAW_MATERIAL
+  FINAL_PRODUCT
+}
+
+enum inventory_movement_type {
+  OPENING_BALANCE
+  PURCHASE
+  PRODUCTION_CONSUMPTION
+  PRODUCTION_OUTPUT
+  SALE
+  CUSTOMER_RETURN
+  SUPPLIER_RETURN
+  DAMAGE
+  ADJUSTMENT
+}
+
+enum return_type {
+  CUSTOMER_RETURN
+  SUPPLIER_RETURN
+  INTERNAL_RETURN
+}
+
+enum return_status {
+  DRAFT
+  PROCESSED
+  CANCELLED
+}
+
+enum expense_category {
+  RAW_MATERIAL
+  PAYROLL
+  EXTERNAL
+}
+
+enum expense_source_type {
+  MANUAL
+  MATERIAL_PURCHASE
+  SALARY_PAYMENT
+}
+
+enum revenue_source_type {
+  ORDER_PAYMENT
+  MANUAL_REVENUE
+}
+
+enum payment_method {
+  CASH
+  BANK_TRANSFER
+  CARD
+  CHEQUE
+  MOBILE_WALLET
+  OTHER
+}
+
+enum notification_type {
+  LOW_STOCK
+  PAYMENT_DUE
+  ATTENDANCE_EXCEPTION
+  SECURITY_ALERT
+  GENERAL
+}
+
+enum notification_target {
+  FRONTEND
+  BACKEND
+}
+
+enum notification_read_status {
+  UNREAD
+  READ
+}
+
+enum audit_action_type {
+  CREATE
+  UPDATE
+  DELETE
+  APPROVE
+  REJECT
+  LOGIN
+  LOGOUT
+  PASSWORD_RESET
+  SECURITY_EVENT
+  RESTORE
+  BACKUP
+}
+
+enum backup_status {
+  PENDING
+  SUCCESS
+  FAILED
+}
+
+model accountuser {
+  id                      String                 @id @default(uuid()) @db.VarChar(36)
+  account                 String                 @unique @db.VarChar(50)
+  password                String                 @db.VarChar(255)
+  email                   String                 @unique @db.VarChar(100)
+  role                    user_role
+  status                  user_status            @default(PENDING_APPROVAL)
+  fullName                String                 @db.VarChar(120)
+  phone                   String?                @db.VarChar(30)
+  avatarUrl               String?                @db.VarChar(700)
+  preferredLanguage       String                 @default("ar") @db.VarChar(10)
+  twoFactorEnabled        Boolean                @default(false)
+  twoFactorSecret         String?                @db.VarChar(255)
+  twoFactorRecoveryCodes  Json?                  // string[]，2FA恢复码列表
+  forcePasswordChange     Boolean                @default(false)
+  loginAttemptCount       Int                    @default(0)
+  lockedUntil             DateTime?
+  lastLoginAt             DateTime?
+  lastLoginIp             String?                @db.VarChar(64)
+  employeeId              String?                @unique @db.VarChar(36) // FK → employee.id
+  createdAt               DateTime               @default(now())
+  updatedAt               DateTime               @updatedAt @default(now())
+  employee                employee?              @relation(fields: [employeeId], references: [id])
+  accessRequestsCreated   accessrequest[]        @relation("accessrequest_created_by")
+  accessRequestsReviewed  accessrequest[]        @relation("accessrequest_reviewed_by")
+  attendanceCreated       attendance[]           @relation("attendance_created_by")
+  attendanceUpdated       attendance[]           @relation("attendance_updated_by")
+  inventoryMovements      inventorymovement[]
+  customerPaymentsCreated customerpayment[]      @relation("customerpayment_created_by")
+  supplierPaymentsCreated supplierpayment[]      @relation("supplierpayment_created_by")
+  payrollsGenerated       payroll[]              @relation("payroll_generated_by")
+  salaryPaymentsCreated   salarypayment[]        @relation("salarypayment_created_by")
+  notifications           notification[]
+  auditLogs               auditlog[]
+  expensesCreated         expense[]              @relation("expense_created_by")
+  revenuesCreated         revenue[]              @relation("revenue_created_by")
+  backupsCreated          backupsnapshot[]       @relation("backup_created_by")
+  purchaseCreated         materialpurchase[]     @relation("purchase_created_by")
+  ordersCreated           salesorder[]           @relation("salesorder_created_by")
+  productionCreated       productionorder[]      @relation("production_created_by")
+  damagedCreated          damagedinventory[]     @relation("damage_created_by")
+  returnsCreated          returndoc[]            @relation("return_created_by")
+  sessions               usersession[]
+}
+
+model usersession {
+  id                String       @id @default(uuid()) @db.VarChar(36)
+  userId            String       @db.VarChar(36) // FK → accountuser.id
+  token             String       @unique @db.VarChar(500)
+  refreshToken      String?      @unique @db.VarChar(500)
+  deviceInfo        String?      @db.VarChar(255)
+  ipAddress         String?      @db.VarChar(64)
+  lastActivityAt    DateTime     @default(now())
+  expiresAt         DateTime
+  createdAt         DateTime     @default(now())
+  user              accountuser  @relation(fields: [userId], references: [id])
+}
+
+model shift {
+  id                String      @id @default(uuid()) @db.VarChar(36)
+  name              String      @db.VarChar(100)
+  code              String      @unique @db.VarChar(50)
+  startTime         String      @db.VarChar(5)
+  endTime           String      @db.VarChar(5)
+  workingHours      Decimal     @db.Decimal(4, 2) // X小时
+  lateGraceMinutes  Int         @default(0) // X分钟
+  earlyLeaveMinutes Int         @default(0) // X分钟
+  isDefault         Boolean     @default(false)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt @default(now())
+  employees         employee[]
+}
+
+model employee {
+  id                    String                @id @default(uuid()) @db.VarChar(36)
+  employeeCode          String                @unique @db.VarChar(50)
+  fullName              String                @db.VarChar(120)
+  phoneNumber           String?               @db.VarChar(30)
+  nationalId            String                @unique @db.VarChar(50)
+  position              String                @db.VarChar(100)
+  department            String                @db.VarChar(100)
+  baseSalary            Decimal               @db.Decimal(12, 2) // X元
+  allowances            Decimal               @default(0) @db.Decimal(12, 2) // X元
+  hireDate              DateTime
+  status                employee_status       @default(ACTIVE)
+  qrCode                String                @unique @db.VarChar(255)
+  emergencyContactName  String?               @db.VarChar(120)
+  emergencyContactPhone String?               @db.VarChar(30)
+  address               String?               @db.Text
+  profileImageUrl       String?               @db.VarChar(700)
+  shiftId               String?               @db.VarChar(36) // FK → shift.id
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt @default(now())
+  shift                 shift?                @relation(fields: [shiftId], references: [id])
+  user                  accountuser?
+  attendanceRecords     attendance[]
+  payrolls              payroll[]
+  salaryPayments        salarypayment[]
+  productionAssignments productionemployee[]
+  damageResponsible     damagedinventory[]
+}
+
+model attendance {
+  id                 String             @id @default(uuid()) @db.VarChar(36)
+  employeeId         String             @db.VarChar(36) // FK → employee.id
+  attendanceDate     DateTime
+  checkInAt          DateTime?
+  checkOutAt         DateTime?
+  status             attendance_status
+  method             attendance_method
+  lateHours          Decimal            @default(0) @db.Decimal(6, 2) // X小时
+  earlyLeaveHours    Decimal            @default(0) @db.Decimal(6, 2) // X小时
+  shiftSnapshot      Json?              // {shiftName:string,startTime:string,endTime:string,workingHours:number,lateGraceMinutes:number,earlyLeaveMinutes:number}
+  notes              String?            @db.Text
+  createdById        String?            @db.VarChar(36) // FK → accountuser.id
+  updatedById        String?            @db.VarChar(36) // FK → accountuser.id
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt @default(now())
+  employee           employee           @relation(fields: [employeeId], references: [id])
+  createdBy          accountuser?       @relation("attendance_created_by", fields: [createdById], references: [id])
+  updatedBy          accountuser?       @relation("attendance_updated_by", fields: [updatedById], references: [id])
+
+  @@unique([employeeId, attendanceDate])
+}
+
+model customer {
+  id                     String                  @id @default(uuid()) @db.VarChar(36)
+  customerCode           String                  @unique @db.VarChar(50)
+  name                   String                  @db.VarChar(120)
+  phone                  String?                 @db.VarChar(30)
+  email                  String?                 @db.VarChar(100)
+  address                String?                 @db.Text
+  category               String?                 @db.VarChar(100)
+  status                 customer_status         @default(ACTIVE)
+  openingBalance         Decimal                 @default(0) @db.Decimal(14, 2) // X元
+  totalPurchasedQuantity Decimal                 @default(0) @db.Decimal(14, 3) // X个
+  totalSalesValue        Decimal                 @default(0) @db.Decimal(14, 2) // X元
+  totalPaid              Decimal                 @default(0) @db.Decimal(14, 2) // X元
+  remainingBalance       Decimal                 @default(0) @db.Decimal(14, 2) // X元
+  paymentStatus          customer_payment_status @default(UNPAID)
+  notes                  String?                 @db.Text
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt @default(now())
+  orders                 salesorder[]
+  payments               customerpayment[]
+  returns                returndoc[]
+}
+
+model supplier {
+  id                  String              @id @default(uuid()) @db.VarChar(36)
+  supplierCode        String              @unique @db.VarChar(50)
+  name                String              @db.VarChar(120)
+  phone               String?             @db.VarChar(30)
+  email               String?             @db.VarChar(100)
+  address             String?             @db.Text
+  materialTypes       Json?               // string[]，供应材料类型列表
+  paymentTerms        String?             @db.Text
+  outstandingBalance  Decimal             @default(0) @db.Decimal(14, 2) // X元
+  status              supplier_status     @default(ACTIVE)
+  notes               String?             @db.Text
+  performanceMetrics  Json?               // {deliveryReliability:number,averageLeadTimeDays:number,returnRate:number}
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt @default(now())
+  rawMaterials        rawmaterial[]
+  purchases           materialpurchase[]
+  payments            supplierpayment[]
+  returns             returndoc[]
+}
+
+model rawmaterial {
+  id                  String                  @id @default(uuid()) @db.VarChar(36)
+  materialCode        String                  @unique @db.VarChar(50)
+  name                String                  @db.VarChar(120)
+  materialType        String                  @db.VarChar(100)
+  measurementUnit     String                  @db.VarChar(30)
+  quantity            Decimal                 @default(0) @db.Decimal(14, 3) // X个
+  unitPrice           Decimal                 @default(0) @db.Decimal(12, 2) // X元
+  totalValue          Decimal                 @default(0) @db.Decimal(14, 2) // X元
+  lowStockThreshold   Decimal                 @default(0) @db.Decimal(14, 3) // X个
+  supplierId          String?                 @db.VarChar(36) // FK → supplier.id
+  lastPurchaseDate    DateTime?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt @default(now())
+  supplier            supplier?               @relation(fields: [supplierId], references: [id])
+  purchaseItems       materialpurchaseitem[]
+  inventoryMovements  inventorymovement[]
+  productionMaterials productionmaterial[]
+  damages             damagedinventory[]
+  returnItems         returndocitem[]
+}
+
+model finalproduct {
+  id                 String                @id @default(uuid()) @db.VarChar(36)
+  productCode        String                @unique @db.VarChar(50)
+  name               String                @db.VarChar(120)
+  category           String?               @db.VarChar(100)
+  quantity           Decimal               @default(0) @db.Decimal(14, 3) // X个
+  unitPrice          Decimal               @default(0) @db.Decimal(12, 2) // X元
+  totalValue         Decimal               @default(0) @db.Decimal(14, 2) // X元
+  lowStockThreshold  Decimal               @default(0) @db.Decimal(14, 3) // X个
+  status             product_status        @default(ACTIVE)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt @default(now())
+  orderItems         orderitem[]
+  inventoryMovements inventorymovement[]
+  productionOrders   productionorder[]
+  damages            damagedinventory[]
+  returnItems        returndocitem[]
+}
+
+model materialpurchase {
+  id               String                   @id @default(uuid()) @db.VarChar(36)
+  purchaseCode     String                   @unique @db.VarChar(50)
+  supplierId       String                   @db.VarChar(36) // FK → supplier.id
+  purchaseDate     DateTime
+  totalAmount      Decimal                  @default(0) @db.Decimal(14, 2) // X元
+  paidAmount       Decimal                  @default(0) @db.Decimal(14, 2) // X元
+  remainingAmount  Decimal                  @default(0) @db.Decimal(14, 2) // X元
+  paymentStatus    purchase_payment_status  @default(UNPAID)
+  notes            String?                  @db.Text
+  createdById      String?                  @db.VarChar(36) // FK → accountuser.id
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt @default(now())
+  supplier         supplier                 @relation(fields: [supplierId], references: [id])
+  createdBy        accountuser?             @relation("purchase_created_by", fields: [createdById], references: [id])
+  items            materialpurchaseitem[]
+  payments         supplierpayment[]
+  expenses         expense[]
+  returns          returndoc[]
+}
+
+model materialpurchaseitem {
+  id               String             @id @default(uuid()) @db.VarChar(36)
+  purchaseId       String             @db.VarChar(36) // FK → materialpurchase.id
+  rawMaterialId    String             @db.VarChar(36) // FK → rawmaterial.id
+  quantity         Decimal            @db.Decimal(14, 3) // X个
+  unitPrice        Decimal            @db.Decimal(12, 2) // X元
+  lineTotal        Decimal            @db.Decimal(14, 2) // X元
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt @default(now())
+  purchase         materialpurchase   @relation(fields: [purchaseId], references: [id])
+  rawMaterial      rawmaterial        @relation(fields: [rawMaterialId], references: [id])
+}
+
+model salesorder {
+  id                String                @id @default(uuid()) @db.VarChar(36)
+  orderCode         String                @unique @db.VarChar(50)
+  customerId        String                @db.VarChar(36) // FK → customer.id
+  orderDate         DateTime
+  deliveryDate      DateTime?
+  status            order_status          @default(DRAFT)
+  paymentStatus     order_payment_status  @default(UNPAID)
+  subtotalAmount    Decimal               @default(0) @db.Decimal(14, 2) // X元
+  discountAmount    Decimal               @default(0) @db.Decimal(14, 2) // X元
+  taxAmount         Decimal               @default(0) @db.Decimal(14, 2) // X元
+  totalAmount       Decimal               @default(0) @db.Decimal(14, 2) // X元
+  paidAmount        Decimal               @default(0) @db.Decimal(14, 2) // X元
+  remainingAmount   Decimal               @default(0) @db.Decimal(14, 2) // X元
+  invoiceNumber     String?               @db.VarChar(100)
+  invoiceSnapshot   Json?                 // {customer:{name:string,phone?:string,address?:string},items:Array<{productName:string,quantity:number,unitPrice:number,discount:number,tax:number,lineTotal:number}>,totals:{subtotal:number,discount:number,tax:number,total:number},notes?:string}
+  notes             String?               @db.Text
+  createdById       String?               @db.VarChar(36) // FK → accountuser.id
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt @default(now())
+  customer          customer              @relation(fields: [customerId], references: [id])
+  createdBy         accountuser?          @relation("salesorder_created_by", fields: [createdById], references: [id])
+  items             orderitem[]
+  payments          customerpaymentallocation[]
+  returns           returndoc[]
+}
+
+model orderitem {
+  id               String         @id @default(uuid()) @db.VarChar(36)
+  orderId          String         @db.VarChar(36) // FK → salesorder.id
+  productId        String         @db.VarChar(36) // FK → finalproduct.id
+  quantity         Decimal        @db.Decimal(14, 3) // X个
+  unitPrice        Decimal        @db.Decimal(12, 2) // X元
+  discountAmount   Decimal        @default(0) @db.Decimal(12, 2) // X元
+  taxAmount        Decimal        @default(0) @db.Decimal(12, 2) // X元
+  lineTotal        Decimal        @db.Decimal(14, 2) // X元
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt @default(now())
+  order            salesorder     @relation(fields: [orderId], references: [id])
+  product          finalproduct   @relation(fields: [productId], references: [id])
+  returnItems      returndocitem[]
+}
+
+model customerpayment {
+  id                String                      @id @default(uuid()) @db.VarChar(36)
+  paymentCode       String                      @unique @db.VarChar(50)
+  customerId        String                      @db.VarChar(36) // FK → customer.id
+  amount            Decimal                     @db.Decimal(14, 2) // X元
+  paymentMethod     payment_method
+  reference         String?                     @db.VarChar(100)
+  paymentDate       DateTime
+  notes             String?                     @db.Text
+  createdById       String?                     @db.VarChar(36) // FK → accountuser.id
+  createdAt         DateTime                    @default(now())
+  updatedAt         DateTime                    @updatedAt @default(now())
+  customer          customer                    @relation(fields: [customerId], references: [id])
+  createdBy         accountuser?                @relation("customerpayment_created_by", fields: [createdById], references: [id])
+  allocations       customerpaymentallocation[]
+  revenues          revenue[]
+}
+
+model customerpaymentallocation {
+  id                String          @id @default(uuid()) @db.VarChar(36)
+  customerPaymentId String          @db.VarChar(36) // FK → customerpayment.id
+  orderId           String          @db.VarChar(36) // FK → salesorder.id
+  allocatedAmount   Decimal         @db.Decimal(14, 2) // X元
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt @default(now())
+  customerPayment   customerpayment @relation(fields: [customerPaymentId], references: [id])
+  order             salesorder      @relation(fields: [orderId], references: [id])
+
+  @@unique([customerPaymentId, orderId])
+}
+
+model supplierpayment {
+  id                String                   @id @default(uuid()) @db.VarChar(36)
+  paymentCode       String                   @unique @db.VarChar(50)
+  supplierId        String                   @db.VarChar(36) // FK → supplier.id
+  purchaseId        String?                  @db.VarChar(36) // FK → materialpurchase.id
+  amount            Decimal                  @db.Decimal(14, 2) // X元
+  paymentMethod     payment_method
+  reference         String?                  @db.VarChar(100)
+  paymentDate       DateTime
+  notes             String?                  @db.Text
+  createdById       String?                  @db.VarChar(36) // FK → accountuser.id
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt @default(now())
+  supplier          supplier                 @relation(fields: [supplierId], references: [id])
+  purchase          materialpurchase?        @relation(fields: [purchaseId], references: [id])
+  createdBy         accountuser?             @relation("supplierpayment_created_by", fields: [createdById], references: [id])
+}
+
+model productionorder {
+  id                String                 @id @default(uuid()) @db.VarChar(36)
+  productionCode    String                 @unique @db.VarChar(50)
+  productId         String                 @db.VarChar(36) // FK → finalproduct.id
+  plannedQuantity   Decimal                @db.Decimal(14, 3) // X个
+  producedQuantity  Decimal                @default(0) @db.Decimal(14, 3) // X个
+  wasteQuantity     Decimal                @default(0) @db.Decimal(14, 3) // X个
+  productionDate    DateTime
+  completionDate    DateTime?
+  status            production_status      @default(PLANNED)
+  notes             String?                @db.Text
+  createdById       String?                @db.VarChar(36) // FK → accountuser.id
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt @default(now())
+  product           finalproduct           @relation(fields: [productId], references: [id])
+  createdBy         accountuser?           @relation("production_created_by", fields: [createdById], references: [id])
+  materials         productionmaterial[]
+  employees         productionemployee[]
+}
+
+model productionmaterial {
+  id                    String            @id @default(uuid()) @db.VarChar(36)
+  productionOrderId     String            @db.VarChar(36) // FK → productionorder.id
+  rawMaterialId         String            @db.VarChar(36) // FK → rawmaterial.id
+  plannedQuantity       Decimal           @db.Decimal(14, 3) // X个
+  consumedQuantity      Decimal           @default(0) @db.Decimal(14, 3) // X个
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt @default(now())
+  productionOrder       productionorder   @relation(fields: [productionOrderId], references: [id])
+  rawMaterial           rawmaterial       @relation(fields: [rawMaterialId], references: [id])
+
+  @@unique([productionOrderId, rawMaterialId])
+}
+
+model productionemployee {
+  id                String            @id @default(uuid()) @db.VarChar(36)
+  productionOrderId String            @db.VarChar(36) // FK → productionorder.id
+  employeeId        String            @db.VarChar(36) // FK → employee.id
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt @default(now())
+  productionOrder   productionorder   @relation(fields: [productionOrderId], references: [id])
+  employee          employee          @relation(fields: [employeeId], references: [id])
+
+  @@unique([productionOrderId, employeeId])
+}
+
+model inventorymovement {
+  id                 String                  @id @default(uuid()) @db.VarChar(36)
+  itemType           inventory_item_type
+  movementType       inventory_movement_type
+  rawMaterialId      String?                 @db.VarChar(36) // FK → rawmaterial.id
+  finalProductId     String?                 @db.VarChar(36) // FK → finalproduct.id
+  quantity           Decimal                 @db.Decimal(14, 3) // X个
+  quantityBefore     Decimal                 @db.Decimal(14, 3) // X个
+  quantityAfter      Decimal                 @db.Decimal(14, 3) // X个
+  sourceType         String?                 @db.VarChar(50)
+  sourceId           String?                 @db.VarChar(36)
+  notes              String?                 @db.Text
+  createdById        String?                 @db.VarChar(36) // FK → accountuser.id
+  createdAt          DateTime                @default(now())
+  rawMaterial        rawmaterial?            @relation(fields: [rawMaterialId], references: [id])
+  finalProduct       finalproduct?           @relation(fields: [finalProductId], references: [id])
+  createdBy          accountuser?            @relation(fields: [createdById], references: [id])
+}
+
+model damagedinventory {
+  id                    String              @id @default(uuid()) @db.VarChar(36)
+  damageCode            String              @unique @db.VarChar(50)
+  itemType              inventory_item_type
+  rawMaterialId         String?             @db.VarChar(36) // FK → rawmaterial.id
+  finalProductId        String?             @db.VarChar(36) // FK → finalproduct.id
+  quantityLost          Decimal             @db.Decimal(14, 3) // X个
+  costImpact            Decimal             @db.Decimal(14, 2) // X元
+  responsibleEmployeeId String?             @db.VarChar(36) // FK → employee.id
+  reason                String              @db.Text
+  damageDate            DateTime
+  notes                 String?             @db.Text
+  createdById           String?             @db.VarChar(36) // FK → accountuser.id
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt @default(now())
+  rawMaterial           rawmaterial?        @relation(fields: [rawMaterialId], references: [id])
+  finalProduct          finalproduct?       @relation(fields: [finalProductId], references: [id])
+  responsibleEmployee   employee?           @relation(fields: [responsibleEmployeeId], references: [id])
+  createdBy             accountuser?        @relation("damage_created_by", fields: [createdById], references: [id])
+}
+
+model returndoc {
+  id                String            @id @default(uuid()) @db.VarChar(36)
+  returnCode        String            @unique @db.VarChar(50)
+  type              return_type
+  status            return_status     @default(DRAFT)
+  orderId           String?           @db.VarChar(36) // FK → salesorder.id
+  purchaseId        String?           @db.VarChar(36) // FK → materialpurchase.id
+  customerId        String?           @db.VarChar(36) // FK → customer.id
+  supplierId        String?           @db.VarChar(36) // FK → supplier.id
+  returnDate        DateTime
+  financialImpact   Decimal           @default(0) @db.Decimal(14, 2) // X元
+  reason            String            @db.Text
+  notes             String?           @db.Text
+  createdById       String?           @db.VarChar(36) // FK → accountuser.id
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt @default(now())
+  order             salesorder?       @relation(fields: [orderId], references: [id])
+  purchase          materialpurchase? @relation(fields: [purchaseId], references: [id])
+  customer          customer?         @relation(fields: [customerId], references: [id])
+  supplier          supplier?         @relation(fields: [supplierId], references: [id])
+  createdBy         accountuser?      @relation("return_created_by", fields: [createdById], references: [id])
+  items             returndocitem[]
+}
+
+model returndocitem {
+  id               String         @id @default(uuid()) @db.VarChar(36)
+  returnId         String         @db.VarChar(36) // FK → returndoc.id
+  itemType         inventory_item_type
+  orderItemId      String?        @db.VarChar(36) // FK → orderitem.id
+  rawMaterialId    String?        @db.VarChar(36) // FK → rawmaterial.id
+  finalProductId   String?        @db.VarChar(36) // FK → finalproduct.id
+  quantity         Decimal        @db.Decimal(14, 3) // X个
+  unitPrice        Decimal        @db.Decimal(12, 2) // X元
+  lineImpact       Decimal        @db.Decimal(14, 2) // X元
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt @default(now())
+  returnDoc        returndoc      @relation(fields: [returnId], references: [id])
+  orderItem        orderitem?     @relation(fields: [orderItemId], references: [id])
+  rawMaterial      rawmaterial?   @relation(fields: [rawMaterialId], references: [id])
+  finalProduct     finalproduct?  @relation(fields: [finalProductId], references: [id])
+}
+
+model expense {
+  id                String               @id @default(uuid()) @db.VarChar(36)
+  expenseCode       String               @unique @db.VarChar(50)
+  category          expense_category
+  subCategory       String?              @db.VarChar(100)
+  description       String               @db.Text
+  amount            Decimal              @db.Decimal(14, 2) // X元
+  sourceType        expense_source_type
+  purchaseId        String?              @db.VarChar(36) // FK → materialpurchase.id
+  salaryPaymentId   String?              @db.VarChar(36) // FK → salarypayment.id
+  paymentMethod     payment_method?
+  expenseDate       DateTime
+  notes             String?              @db.Text
+  createdById       String?              @db.VarChar(36) // FK → accountuser.id
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt @default(now())
+  createdBy         accountuser?         @relation("expense_created_by", fields: [createdById], references: [id])
+  purchase          materialpurchase?    @relation(fields: [purchaseId], references: [id])
+  salaryPayment     salarypayment?       @relation(fields: [salaryPaymentId], references: [id])
+}
+
+model payroll {
+  id                  String                  @id @default(uuid()) @db.VarChar(36)
+  payrollCode         String                  @unique @db.VarChar(50)
+  employeeId          String                  @db.VarChar(36) // FK → employee.id
+  periodYear          Int
+  periodMonth         Int
+  baseSalary          Decimal                 @db.Decimal(12, 2) // X元
+  allowances          Decimal                 @default(0) @db.Decimal(12, 2) // X元
+  absenceDays         Decimal                 @default(0) @db.Decimal(6, 2) // X天
+  lateHours           Decimal                 @default(0) @db.Decimal(6, 2) // X小时
+  absenceDeductions   Decimal                 @default(0) @db.Decimal(12, 2) // X元
+  lateDeductions      Decimal                 @default(0) @db.Decimal(12, 2) // X元
+  totalDeductions     Decimal                 @default(0) @db.Decimal(12, 2) // X元
+  finalSalary         Decimal                 @db.Decimal(12, 2) // X元
+  paymentStatus       payroll_payment_status  @default(UNPAID)
+  paymentDate         DateTime?
+  calculationSnapshot Json?                   // {workingHours:number,formula:{late:string,absence:string,final:string},attendanceSummary:{presentDays:number,lateDays:number,absenceDays:number,earlyLeaveDays:number}}
+  generatedById       String?                 @db.VarChar(36) // FK → accountuser.id
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt @default(now())
+  employee            employee                @relation(fields: [employeeId], references: [id])
+  generatedBy         accountuser?            @relation("payroll_generated_by", fields: [generatedById], references: [id])
+  salaryPayments      salarypayment[]
+
+  @@unique([employeeId, periodYear, periodMonth])
+}
+
+model salarypayment {
+  id                String          @id @default(uuid()) @db.VarChar(36)
+  paymentCode       String          @unique @db.VarChar(50)
+  payrollId         String          @db.VarChar(36) // FK → payroll.id
+  employeeId        String          @db.VarChar(36) // FK → employee.id
+  amount            Decimal         @db.Decimal(12, 2) // X元
+  paymentMethod     payment_method
+  paymentDate       DateTime
+  reference         String?         @db.VarChar(100)
+  notes             String?         @db.Text
+  createdById       String?         @db.VarChar(36) // FK → accountuser.id
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt @default(now())
+  payroll           payroll         @relation(fields: [payrollId], references: [id])
+  employee          employee        @relation(fields: [employeeId], references: [id])
+  createdBy         accountuser?    @relation("salarypayment_created_by", fields: [createdById], references: [id])
+  expenses          expense[]
+}
+
+model revenue {
+  id                String               @id @default(uuid()) @db.VarChar(36)
+  revenueCode       String               @unique @db.VarChar(50)
+  sourceType        revenue_source_type
+  customerPaymentId String?              @db.VarChar(36) // FK → customerpayment.id
+  description       String               @db.Text
+  amount            Decimal              @db.Decimal(14, 2) // X元
+  paymentMethod     payment_method?
+  revenueDate       DateTime
+  notes             String?              @db.Text
+  createdById       String?              @db.VarChar(36) // FK → accountuser.id
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt @default(now())
+  createdBy         accountuser?         @relation("revenue_created_by", fields: [createdById], references: [id])
+  customerPayment   customerpayment?     @relation(fields: [customerPaymentId], references: [id])
+}
+
+model notification {
+  id                String                    @id @default(uuid()) @db.VarChar(36)
+  type              notification_type
+  target            notification_target
+  recipientUserId   String?                   @db.VarChar(36) // FK → accountuser.id
+  title             String                    @db.VarChar(200)
+  message           String                    @db.Text
+  relatedType       String?                   @db.VarChar(50)
+  relatedId         String?                   @db.VarChar(36)
+  readStatus        notification_read_status  @default(UNREAD)
+  readAt            DateTime?
+  createdAt         DateTime                  @default(now())
+  updatedAt         DateTime                  @updatedAt @default(now())
+  recipientUser     accountuser?              @relation(fields: [recipientUserId], references: [id])
+}
+
+model accessrequest {
+  id                   String                 @id @default(uuid()) @db.VarChar(36)
+  requestType          access_request_type
+  requestedRole        user_role
+  status               access_request_status  @default(PENDING)
+  account              String                 @db.VarChar(50)
+  email                String                 @db.VarChar(100)
+  passwordHash         String?                @db.VarChar(255)
+  employeeCode         String?                @db.VarChar(50)
+  staffIdentifier      String?                @db.VarChar(50)
+  reason               String?                @db.Text
+  decisionReason       String?                @db.Text
+  temporaryPassword    String?                @db.VarChar(255)
+  createdById          String?                @db.VarChar(36) // FK → accountuser.id
+  reviewedById         String?                @db.VarChar(36) // FK → accountuser.id
+  reviewedAt           DateTime?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt @default(now())
+  createdBy            accountuser?           @relation("accessrequest_created_by", fields: [createdById], references: [id])
+  reviewedBy           accountuser?           @relation("accessrequest_reviewed_by", fields: [reviewedById], references: [id])
+}
+
+model systemsetting {
+  id                   String      @id @default(uuid()) @db.VarChar(36)
+  settingKey           String      @unique @db.VarChar(100)
+  settingValue         Json        // {type:string,value:any}，系统配置值
+  description          String?     @db.Text
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt @default(now())
+}
+
+model auditlog {
+  id                   String             @id @default(uuid()) @db.VarChar(36)
+  userId               String?            @db.VarChar(36) // FK → accountuser.id
+  actionType           audit_action_type
+  entityType           String             @db.VarChar(100)
+  entityId             String?            @db.VarChar(36)
+  oldValue             Json?
+  newValue             Json?
+  ipAddress            String?            @db.VarChar(64)
+  browser              String?            @db.VarChar(255)
+  createdAt            DateTime           @default(now())
+  user                 accountuser?       @relation(fields: [userId], references: [id])
+}
+
+model backupsnapshot {
+  id                   String         @id @default(uuid()) @db.VarChar(36)
+  snapshotCode         String         @unique @db.VarChar(50)
+  status               backup_status  @default(PENDING)
+  fileName             String?        @db.VarChar(255)
+  fileSize             Decimal?       @db.Decimal(14, 2) // XMB
+  notes                String?        @db.Text
+  createdById          String?        @db.VarChar(36) // FK → accountuser.id
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt @default(now())
+  createdBy            accountuser?   @relation("backup_created_by", fields: [createdById], references: [id])
+}

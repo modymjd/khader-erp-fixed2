@@ -1,0 +1,279 @@
+'use client'
+
+import React from 'react'
+import type { AttendanceStatus, AttendanceMethod } from '@/frontend/actions/MyAttendance';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import type { MyAttendanceState, MyAttendanceHandlers } from '@/frontend/hooks/useMyAttendance'
+
+// ===== 枚举映射 =====
+const STATUS_LABELS: Record<AttendanceStatus, string> = {
+  PRESENT: 'Present',
+  LATE: 'Late',
+  ABSENT: 'Absent',
+  EARLY_LEAVE: 'Early Leave'
+};
+
+const METHOD_LABELS: Record<AttendanceMethod, string> = {
+  MANUAL: 'Manual Entry',
+  QR: 'QR Scan',
+  SELF_SERVICE: 'Self Service'
+};
+
+interface Props {
+  state: MyAttendanceState
+  handlers: MyAttendanceHandlers
+}
+
+export const MyAttendanceView = ({ state, handlers }: Props) => {
+  const {
+    dashboardData,
+    historyData,
+    isDashboardLoading,
+    isHistoryLoading,
+    isActionLoading,
+    filterForm,
+    canCheckIn,
+    canCheckOut
+  } = state;
+
+  const {
+    handleFormFieldChange,
+    handleCheckIn,
+    handleCheckOut,
+    applyMonthFilter,
+    applyDateRangeFilter,
+    clearFilters,
+    loadDashboard
+  } = handlers;
+
+  if (isDashboardLoading && !dashboardData) {
+    return (
+      <main>
+        <p>Loading Personal Telemetry Data...</p>
+      </main>
+    );
+  }
+
+  if (!dashboardData) {
+    return (
+      <main>
+        <p>Failed to initialize matrix. Please contact administration.</p>
+        <Button onClick={loadDashboard}>Retry</Button>
+      </main>
+    );
+  }
+
+  return (
+    <main>
+      {/* 1. Hero Section */}
+      <header>
+        <h1>Personal Telemetry & Attendance Matrix</h1>
+        <p>Monitor shift compliance, log physical presence, and review temporal analytics securely within the central factory grid.</p>
+        <hr />
+      </header>
+
+      {/* 2. Top Bento Row: Live Command Center */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Current Cycle Status</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div>
+              <h3>Shift Telemetry</h3>
+              <p>Shift Code: {dashboardData.shift.shift_code}</p>
+              <p>Shift Name: {dashboardData.shift.shift_name}</p>
+              <p>Scheduled Window: {dashboardData.shift.shift_startTime} - {dashboardData.shift.shift_endTime}</p>
+              <p>Working Hours: {dashboardData.shift.shift_workingHours}</p>
+              <div>
+                <Badge variant="outline">Late Grace: {dashboardData.shift.shift_lateGraceMinutes} min</Badge>
+                <Badge variant="outline">Early Leave: {dashboardData.shift.shift_earlyLeaveMinutes} min</Badge>
+              </div>
+            </div>
+
+            <div>
+              <h3>Live Status Indicator</h3>
+              <p>
+                Status: {dashboardData.todayStatus.attendance_status ? STATUS_LABELS[dashboardData.todayStatus.attendance_status] : 'PENDING CHECK-IN'}
+              </p>
+              {dashboardData.todayStatus.attendance_checkInAt && (
+                <p>Checked In At: {new Date(dashboardData.todayStatus.attendance_checkInAt).toLocaleTimeString()}</p>
+              )}
+              {dashboardData.todayStatus.attendance_checkOutAt && (
+                <p>Checked Out At: {new Date(dashboardData.todayStatus.attendance_checkOutAt).toLocaleTimeString()}</p>
+              )}
+            </div>
+
+            <div>
+              <Button 
+                onClick={handleCheckIn} 
+                disabled={!canCheckIn || isActionLoading}
+              >
+                CHECK IN
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={handleCheckOut} 
+                disabled={!canCheckOut || isActionLoading}
+              >
+                CHECK OUT
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Access Credential</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <img 
+              src={dashboardData.identity.employee_qrCode || ''} 
+              alt={`QR Code for ${dashboardData.identity.employee_fullName}`} 
+            />
+            <footer>
+              <p>ID: {dashboardData.identity.employee_code}</p>
+              <p>Name: {dashboardData.identity.employee_fullName}</p>
+            </footer>
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 3. Middle Bento Row: Temporal Analytics */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Temporal Analytics & Controls</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Tabs defaultValue="month">
+              <TabsList>
+                <TabsTrigger value="month">Month Filter</TabsTrigger>
+                <TabsTrigger value="range">Custom Range Filter</TabsTrigger>
+              </TabsList>
+              
+              <TabsContent value="month">
+                <div>
+                  <Label>Select Month</Label>
+                  <Input 
+                    type="month" 
+                    value={filterForm.month}
+                    onChange={(e) => handleFormFieldChange('month', e.target.value)}
+                  />
+                  <Button onClick={applyMonthFilter}>Apply Filter</Button>
+                  <Button variant="ghost" onClick={clearFilters}>Clear</Button>
+                </div>
+              </TabsContent>
+              
+              <TabsContent value="range">
+                <div>
+                  <Label>Start Date</Label>
+                  <Input 
+                    type="date" 
+                    value={filterForm.startDate}
+                    onChange={(e) => handleFormFieldChange('startDate', e.target.value)}
+                  />
+                  <Label>End Date</Label>
+                  <Input 
+                    type="date" 
+                    value={filterForm.endDate}
+                    onChange={(e) => handleFormFieldChange('endDate', e.target.value)}
+                  />
+                  <Button onClick={applyDateRangeFilter}>Apply Filter</Button>
+                  <Button variant="ghost" onClick={clearFilters}>Clear</Button>
+                </div>
+              </TabsContent>
+            </Tabs>
+
+            {isHistoryLoading ? (
+              <p>Loading analytics data...</p>
+            ) : historyData ? (
+              <div>
+                <div>
+                  <h3>Quick Stats</h3>
+                  <Badge>Present: {historyData.stats.stat_totalPresent}</Badge>
+                  <Badge variant="destructive">Late: {historyData.stats.stat_totalLate}</Badge>
+                  <Badge variant="secondary">Absent: {historyData.stats.stat_totalAbsent}</Badge>
+                  <Badge variant="outline">Early Leave: {historyData.stats.stat_totalEarlyLeave}</Badge>
+                </div>
+
+                <div>
+                  <h3>Calendar Grid</h3>
+                  {historyData.records.length === 0 ? (
+                    <p>No telemetry data recorded for this sequence.</p>
+                  ) : (
+                    <div>
+                      {historyData.records.map((record) => (
+                        <Card key={record.attendance_id}>
+                          <CardHeader>
+                            <CardDescription>{record.attendance_date}</CardDescription>
+                          </CardHeader>
+                          <CardContent>
+                            <p>Status: {STATUS_LABELS[record.attendance_status]}</p>
+                            {record.attendance_checkInAt && <p>In: {new Date(record.attendance_checkInAt).toLocaleTimeString()}</p>}
+                            {record.attendance_checkOutAt && <p>Out: {new Date(record.attendance_checkOutAt).toLocaleTimeString()}</p>}
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* 4. Bottom Bento Row: Raw Telemetry Ledger */}
+      <section>
+        <Card>
+          <CardHeader>
+            <CardTitle>Attendance History Ledger</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isHistoryLoading ? (
+              <p>Loading ledger...</p>
+            ) : historyData && historyData.records.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Check-in Timestamp</TableHead>
+                    <TableHead>Check-out Timestamp</TableHead>
+                    <TableHead>Variance</TableHead>
+                    <TableHead>Final Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {historyData.records.map((record) => (
+                    <TableRow key={record.attendance_id}>
+                      <TableCell>{record.attendance_date}</TableCell>
+                      <TableCell>{record.attendance_checkInAt ? new Date(record.attendance_checkInAt).toLocaleTimeString() : '-'}</TableCell>
+                      <TableCell>{record.attendance_checkOutAt ? new Date(record.attendance_checkOutAt).toLocaleTimeString() : '-'}</TableCell>
+                      <TableCell>
+                        {record.attendance_lateHours > 0 && <p>Late: {record.attendance_lateHours}h</p>}
+                        {record.attendance_earlyLeaveHours > 0 && <p>Early: {record.attendance_earlyLeaveHours}h</p>}
+                        {record.attendance_lateHours === 0 && record.attendance_earlyLeaveHours === 0 && '-'}
+                      </TableCell>
+                      <TableCell>
+                        <Badge>{STATUS_LABELS[record.attendance_status]}</Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : (
+              <p>No telemetry data recorded for this sequence.</p>
+            )}
+          </CardContent>
+        </Card>
+      </section>
+    </main>
+  );
+}
