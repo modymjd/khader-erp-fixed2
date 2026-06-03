@@ -8,13 +8,13 @@ import { useUserSession } from '@/tools/FrontendSession';
 
 // 扁平化配置导航项目
 const navConfig = [{
-  label: 'Dashboard',
+  label: 'لوحة التحكم',
   href: '/'
 }, {
-  label: 'My Attendance',
+  label: 'حضوري',
   href: '/myattendance'
 }, {
-  label: 'My Salary',
+  label: 'راتبي',
   href: '/mysalary'
 }];
 export default function Navigation() {
@@ -63,7 +63,7 @@ export default function Navigation() {
         <div className="flex items-center shrink-0">
           <Link href="/" className="flex items-center gap-2 group">
             <Factory className="w-6 h-6 text-primary transition-base group-hover:scale-110" />
-            <span className="font-header font-bold text-foreground tracking-tight truncate">Khader ERP</span>
+            <span className="font-header font-bold text-foreground tracking-tight truncate">خضر ERP</span>
           </Link>
         </div>
 
@@ -87,28 +87,27 @@ export default function Navigation() {
                 <div className="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center">
                   <User className="w-4 h-4 text-primary" />
                 </div>
-                <span className="max-w-[120px] truncate text-sm font-medium text-foreground">{username || 'Employee'}</span>
+                <span className="max-w-[120px] truncate text-sm font-medium text-foreground">{username || 'موظف'}</span>
                 <ChevronDown className={`w-3.5 h-3.5 text-muted-foreground transition-transform duration-300 ${isUserDropdownOpen ? 'rotate-180' : ''}`} />
               </button>
 
               {/* User Dropdown Panel */}
               {isUserDropdownOpen && <div className="absolute top-full right-0 mt-2 w-56 bg-popover rounded-base shadow-card-lg border border-border flex flex-col py-1.5 z-[60] animate-in fade-in slide-in-from-top-2 duration-200">
                   <div className="px-4 py-2 mb-1">
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">User Menu</p>
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-bold">قائمة المستخدم</p>
                   </div>
                   <button onClick={() => handleNavigate('/myaccountsecurity')} className="w-full flex items-center gap-3 px-4 py-2.5 text-foreground hover:bg-muted transition-base text-sm">
                     <Shield className="w-4 h-4 text-accent" />
-                    <span>Account Security</span>
+                    <span>أمان الحساب</span>
                   </button>
                   <div className="mx-2 h-px my-1.5 bg-border" />
                   <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-2.5 text-destructive hover:bg-destructive/10 transition-base text-sm">
                     <LogOut className="w-4 h-4" />
-                    <span className="font-medium">Logout</span>
+                    <span className="font-medium">تسجيل الخروج</span>
                   </button>
                 </div>}
             </div> : <button onClick={() => handleNavigate('/frontendlogin')} className="px-6 py-2 rounded-base bg-primary text-primary-foreground text-sm font-bold shadow-glow hover:opacity-90 transition-base active:scale-95">
-              Login
-            </button>}
+              تسجيل الدخول\n            </button>}
         </div>
 
         {/* === Mobile Hamburger Trigger === */}
@@ -124,11 +123,11 @@ export default function Navigation() {
       {isMobileMenuOpen && <div className="md:hidden absolute top-[60px] left-0 w-full h-screen bg-background flex flex-col px-6 py-6 gap-6 shadow-card-lg border-t border-border overflow-y-auto pb-24 z-40 animate-in slide-in-from-right-full duration-300">
           
           <div className="flex flex-col gap-2">
-            <p className="px-4 text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-2">Navigation</p>
+            <p className="px-4 text-[10px] uppercase tracking-widest text-muted-foreground font-bold mb-2">التنقل</p>
             {isLoggedIn && navConfig.map((item, index) => {
           const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
           return <button key={item.href} onClick={() => handleNavigate(item.href)} className={`w-full flex items-center px-4 py-3.5 rounded-base transition-base text-sm font-medium
-                    ${isActive ? 'bg-primary/10 text-primary border-l-2 border-primary' : 'text-foreground hover:bg-muted'}`}>
+                    ${isActive ? 'bg-primary/10 text-primary border-r-2 border-primary' : 'text-foreground hover:bg-muted'}`}>
                   <span className="truncate">{item.label}</span>
                 </button>;
         })}
@@ -143,20 +142,20 @@ export default function Navigation() {
                     <User className="w-5 h-5 text-primary" />
                   </div>
                   <div className="flex flex-col overflow-hidden">
-                    <span className="font-bold text-foreground truncate">{username || 'Employee'}</span>
-                    <span className="text-[10px] text-muted-foreground uppercase">Workforce Member</span>
+                    <span className="font-bold text-foreground truncate">{username || 'موظف'}</span>
+                    <span className="text-[10px] text-muted-foreground uppercase">عضو فريق العمل</span>
                   </div>
                 </div>
                 <button onClick={() => handleNavigate('/myaccountsecurity')} className="w-full flex items-center gap-3 px-4 py-3.5 rounded-base text-foreground hover:bg-muted transition-base text-sm">
                   <Shield className="w-5 h-5 text-accent" />
-                  <span>Account Security</span>
+                  <span>أمان الحساب</span>
                 </button>
                 <button onClick={handleLogout} className="w-full flex items-center gap-3 px-4 py-3.5 rounded-base text-destructive hover:bg-destructive/10 transition-base text-sm font-medium mt-4">
                   <LogOut className="w-5 h-5" />
-                  <span>Logout</span>
+                  <span>تسجيل الخروج</span>
                 </button>
               </> : <button onClick={() => handleNavigate('/frontendlogin')} className="w-full flex items-center justify-center px-4 py-4 rounded-base bg-primary text-primary-foreground font-bold shadow-glow transition-base active:scale-95">
-                Login to Workspace
+                تسجيل الدخول لمساحة العمل
               </button>}
           </div>
         </div>}

@@ -11,200 +11,200 @@ import { LayoutDashboard, Users, ShoppingCart, Package, ShoppingBag, Box, Factor
 // ==========================================
 const NAVIGATION_CONFIG = [{
   id: 'B04',
-  label: 'Main Dashboard',
+  label: 'لوحة التحكم الرئيسية',
   route: '/maindashboard',
   icon: LayoutDashboard,
   roles: ['ADMIN', 'SALES_MANAGER', 'INVENTORY_MANAGER', 'HR_MANAGER'],
-  group: 'Overview'
+  group: 'نظرة عامة'
 }, {
   id: 'B05',
-  label: 'Customer List',
+  label: 'قائمة العملاء',
   route: '/customerlist',
   icon: Users,
   roles: ['ADMIN', 'SALES_MANAGER'],
-  group: 'Customer & Order Management'
+  group: 'إدارة العملاء والطلبات'
 }, {
   id: 'B10',
-  label: 'Order List',
+  label: 'قائمة الطلبات',
   route: '/orderlist',
   icon: ShoppingCart,
   roles: ['ADMIN', 'SALES_MANAGER'],
-  group: 'Customer & Order Management'
+  group: 'إدارة العملاء والطلبات'
 }, {
   id: 'B14',
-  label: 'Raw Material List',
+  label: 'قائمة المواد الخام',
   route: '/rawmateriallist',
   icon: Package,
   roles: ['ADMIN', 'INVENTORY_MANAGER'],
-  group: 'Inventory & Production'
+  group: 'المخزون والإنتاج'
 }, {
   id: 'B18',
-  label: 'Material Purchase List',
+  label: 'قائمة مشتريات المواد',
   route: '/materialpurchaselist',
   icon: ShoppingBag,
   roles: ['ADMIN', 'INVENTORY_MANAGER'],
-  group: 'Inventory & Production'
+  group: 'المخزون والإنتاج'
 }, {
   id: 'B21',
-  label: 'Final Product List',
+  label: 'قائمة المنتجات النهائية',
   route: '/finalproductlist',
   icon: Box,
   roles: ['ADMIN', 'INVENTORY_MANAGER'],
-  group: 'Inventory & Production'
+  group: 'المخزون والإنتاج'
 }, {
   id: 'B39',
-  label: 'Production Order List',
+  label: 'قائمة أوامر الإنتاج',
   route: '/productionorderlist',
   icon: Factory,
   roles: ['ADMIN', 'INVENTORY_MANAGER'],
-  group: 'Inventory & Production'
+  group: 'المخزون والإنتاج'
 }, {
   id: 'B26',
-  label: 'Supplier List',
+  label: 'قائمة الموردين',
   route: '/supplierlist',
   icon: Truck,
   roles: ['ADMIN', 'INVENTORY_MANAGER'],
-  group: 'Inventory & Production'
+  group: 'المخزون والإنتاج'
 }, {
   id: 'B25',
-  label: 'Inventory Movement Log',
+  label: 'سجل حركة المخزون',
   route: '/inventorymovementlog',
   icon: Activity,
   roles: ['ADMIN', 'INVENTORY_MANAGER'],
-  group: 'Inventory & Production'
+  group: 'المخزون والإنتاج'
 }, {
   id: 'B43',
-  label: 'Damaged Inventory List',
+  label: 'قائمة المخزون التالف',
   route: '/damagedinventorylist',
   icon: AlertTriangle,
   roles: ['ADMIN', 'INVENTORY_MANAGER'],
-  group: 'Inventory & Production'
+  group: 'المخزون والإنتاج'
 }, {
   id: 'B45',
-  label: 'Return List',
+  label: 'قائمة المرتجعات',
   route: '/returnlist',
   icon: ArrowLeftRight,
   roles: ['ADMIN', 'SALES_MANAGER', 'INVENTORY_MANAGER'],
-  group: 'Inventory & Production'
+  group: 'المخزون والإنتاج'
 }, {
   id: 'B30',
-  label: 'Employee List',
+  label: 'قائمة الموظفين',
   route: '/employeelist',
   icon: UserSquare,
   roles: ['ADMIN', 'HR_MANAGER'],
-  group: 'HR & Payroll'
+  group: 'الموارد البشرية والرواتب'
 }, {
   id: 'B34',
-  label: 'Attendance Dashboard',
+  label: 'لوحة حضور الموظفين',
   route: '/attendancedashboard',
   icon: Clock,
   roles: ['ADMIN', 'HR_MANAGER'],
-  group: 'HR & Payroll'
+  group: 'الموارد البشرية والرواتب'
 }, {
   id: 'B35',
-  label: 'Attendance Records',
+  label: 'سجلات الحضور',
   route: '/attendancerecords',
   icon: CalendarDays,
   roles: ['ADMIN', 'HR_MANAGER'],
-  group: 'HR & Payroll'
+  group: 'الموارد البشرية والرواتب'
 }, {
   id: 'B36',
-  label: 'Payroll List',
+  label: 'قائمة الرواتب',
   route: '/payrolllist',
   icon: Wallet,
   roles: ['ADMIN', 'HR_MANAGER'],
-  group: 'HR & Payroll'
+  group: 'الموارد البشرية والرواتب'
 }, {
   id: 'B48',
-  label: 'Expense List',
+  label: 'قائمة المصروفات',
   route: '/expenselist',
   icon: Receipt,
   roles: ['ADMIN'],
-  group: 'Finance'
+  group: 'المالية'
 }, {
   id: 'B52',
-  label: 'Revenue List',
+  label: 'قائمة الإيرادات',
   route: '/revenuelist',
   icon: TrendingUp,
   roles: ['ADMIN', 'SALES_MANAGER'],
-  group: 'Finance'
+  group: 'المالية'
 }, {
   id: 'B54',
-  label: 'Sales Reports',
+  label: 'تقارير المبيعات',
   route: '/salesreports',
   icon: BarChart,
   roles: ['ADMIN', 'SALES_MANAGER'],
-  group: 'Reports'
+  group: 'التقارير'
 }, {
   id: 'B55',
-  label: 'Inventory Reports',
+  label: 'تقارير المخزون',
   route: '/inventoryreports',
   icon: PieChart,
   roles: ['ADMIN', 'INVENTORY_MANAGER'],
-  group: 'Reports'
+  group: 'التقارير'
 }, {
   id: 'B56',
-  label: 'Payroll Reports',
+  label: 'تقارير الرواتب',
   route: '/payrollreports',
   icon: FileText,
   roles: ['ADMIN', 'HR_MANAGER'],
-  group: 'Reports'
+  group: 'التقارير'
 }, {
   id: 'B57',
-  label: 'Profit & Loss Report',
+  label: 'تقرير الأرباح والخسائر',
   route: '/profitlossreport',
   icon: LineChart,
   roles: ['ADMIN'],
-  group: 'Reports'
+  group: 'التقارير'
 }, {
   id: 'B58',
-  label: 'Notifications',
+  label: 'الإشعارات',
   route: '/notifications',
   icon: Bell,
   roles: ['ADMIN', 'SALES_MANAGER', 'INVENTORY_MANAGER', 'HR_MANAGER'],
-  group: 'Administration'
+  group: 'الإدارة'
 }, {
   id: 'B59',
-  label: 'General Settings',
+  label: 'الإعدادات العامة',
   route: '/generalsettings',
   icon: Settings,
   roles: ['ADMIN'],
-  group: 'Administration'
+  group: 'الإدارة'
 }, {
   id: 'B60',
-  label: 'User Management',
+  label: 'إدارة المستخدمين',
   route: '/usermanagement',
   icon: UserCog,
   roles: ['ADMIN'],
-  group: 'Administration'
+  group: 'الإدارة'
 }, {
   id: 'B61',
-  label: 'Access Requests',
+  label: 'طلبات الوصول',
   route: '/accessrequests',
   icon: Key,
   roles: ['ADMIN'],
-  group: 'Administration'
+  group: 'الإدارة'
 }, {
   id: 'B62',
-  label: 'Security Settings',
+  label: 'إعدادات الأمان',
   route: '/securitysettings',
   icon: Shield,
   roles: ['ADMIN'],
-  group: 'Administration'
+  group: 'الإدارة'
 }, {
   id: 'B63',
-  label: 'Audit Logs',
+  label: 'سجلات المراجعة',
   route: '/auditlogs',
   icon: ClipboardList,
   roles: ['ADMIN'],
-  group: 'Administration'
+  group: 'الإدارة'
 }, {
   id: 'B64',
-  label: 'Backup & Restore',
+  label: 'النسخ الاحتياطي والاستعادة',
   route: '/backuprestore',
   icon: DatabaseBackup,
   roles: ['ADMIN'],
-  group: 'Administration'
+  group: 'الإدارة'
 }];
 export default function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -224,12 +224,12 @@ export default function Sidebar() {
     acc[item.group].push(item);
     return acc;
   }, {} as Record<string, typeof NAVIGATION_CONFIG>);
-  return <aside className={`flex flex-col h-full bg-card border-r border-border transition-all duration-300 ease-in-out shadow-xs ${isCollapsed ? 'w-20' : 'w-72'}`}>
+  return <aside className={`flex flex-col h-full bg-card border-l border-border transition-all duration-300 ease-in-out shadow-xs ${isCollapsed ? 'w-20' : 'w-72'}`}>
       {/* 顶部 Logo & 折叠控制区 */}
       <div className="flex items-center justify-between p-4 flex-shrink-0 min-h-[72px]">
         <div className={`overflow-hidden transition-all duration-300 ${isCollapsed ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>
           <div className="whitespace-nowrap font-display font-bold text-xl uppercase tracking-wider text-foreground">
-            Khader <span className="text-primary">ERP</span>
+            خضر <span className="text-primary">ERP</span>
           </div>
         </div>
         <button onClick={() => setIsCollapsed(!isCollapsed)} className="p-2 flex-shrink-0 rounded-md transition-all duration-200 cursor-pointer text-muted-foreground hover:bg-accent hover:text-accent-foreground" aria-label="Toggle Sidebar">
@@ -262,10 +262,10 @@ export default function Sidebar() {
 
       {/* 底部登出操作区 */}
       <div className="flex-shrink-0 p-3 mt-auto border-t border-border">
-        <button onClick={handleLogout} className="flex items-center gap-4 w-full px-3 py-3 rounded-lg transition-all duration-200 cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive group" title={isCollapsed ? "Logout" : undefined}>
+        <button onClick={handleLogout} className="flex items-center gap-4 w-full px-3 py-3 rounded-lg transition-all duration-200 cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive group" title={isCollapsed ? "تسجيل الخروج" : undefined}>
           <LogOut className="w-5 h-5 flex-shrink-0 transition-colors group-hover:text-destructive" />
           <span className={`whitespace-nowrap overflow-hidden font-body font-semibold text-sm transition-all duration-300 ${isCollapsed ? 'w-0 opacity-0' : 'w-full opacity-100'}`}>
-            Logout Account
+            تسجيل الخروج
           </span>
         </button>
       </div>

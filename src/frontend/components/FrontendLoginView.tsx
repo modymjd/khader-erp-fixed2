@@ -50,10 +50,10 @@ export const FrontendLoginView = ({
                 </div>
                 <div className="flex flex-col min-w-0" data-api-unique-id='frontendloginview-r1846d5a568e772c8-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                   <span className="font-header text-[#E2E8F0] font-semibold text-lg lg:text-xl tracking-tight truncate" data-api-unique-id='frontendloginview-r3c79f142dbc6ae5f-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                    Khader Factory Ops
+                    عمليات مصنع خضر
                   </span>
                   <span className="font-body text-[#94A3B8] text-xs tracking-wide uppercase truncate" data-api-unique-id='frontendloginview-r1387f31c0bc7d8b9-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                    Core Network Element
+                    عنصر الشبكة الأساسي
                   </span>
                 </div>
               </div>
@@ -88,12 +88,12 @@ export const FrontendLoginView = ({
             <div className="relative z-10 shrink-0 mt-24 flex flex-col gap-8" data-api-unique-id='frontendloginview-ra477245dd00a004e-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
               <div className="space-y-3 min-w-0" data-api-unique-id='frontendloginview-r26e54cefc2173608-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                 <h1 className="font-display text-4xl lg:text-5xl font-bold tracking-tight text-[#E2E8F0] leading-tight line-clamp-2" data-api-unique-id='frontendloginview-r5c89391bc30e2d94-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                  Master Control & Telemetry Base
+                  قاعدة التحكم والقياس الأساسية
                 </h1>
                 <div className="flex items-center gap-3" data-api-unique-id='frontendloginview-r52a727b2bf981af8-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                   <div className="h-[1px] w-8 bg-[#F59E0B]" data-api-unique-id='frontendloginview-r0fef21ab727ac0fb-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
                   <p className="font-body text-[#F59E0B] uppercase tracking-[0.2em] text-xs font-semibold truncate" data-api-unique-id='frontendloginview-rc4a987d7e83929fe-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                    Authorized Personnel Only
+                    للموظفين المصرح لهم فقط
                   </p>
                 </div>
               </div>
@@ -106,7 +106,7 @@ export const FrontendLoginView = ({
                     <span className="relative inline-flex rounded-full size-2 bg-[#14B8A6]" data-api-unique-id='frontendloginview-r78cfd7c18fc6d2a2-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
                   </div>
                   <span className="font-body text-[#E2E8F0] text-sm font-medium tracking-wide truncate" data-api-unique-id='frontendloginview-r5295127669ab9b9b-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                    Secure Cryptographic Link Active
+                    رابط تشفير آمن نشط
                   </span>
                 </div>
                 <div className="flex items-center gap-2 border-s border-[#334155] ps-4 shrink-0" data-api-unique-id='frontendloginview-r051e67ca550b1eab-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
@@ -129,7 +129,7 @@ export const FrontendLoginView = ({
                   <Fingerprint className="size-4 text-[#F59E0B]" strokeWidth={1.5} data-api-unique-id='frontendloginview-rb7c5a3da97fa1409-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
                 </div>
                 <h2 className="font-header text-2xl font-semibold text-[#E2E8F0] tracking-tight truncate" data-api-unique-id='frontendloginview-re8b3813feccf9235-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                  Operator Login
+                  دخول الموظف
                 </h2>
               </div>
 
@@ -150,7 +150,7 @@ export const FrontendLoginView = ({
             {state.displayStatusMessage && <Alert className="bg-[#111827]/90 border border-[#EF4444]/50 shadow-[0_0_15px_rgba(239,68,68,0.15)] rounded-[12px] mb-8 shrink-0" data-api-unique-id='frontendloginview-rd3a0c28c5d8adbf8-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                 <AlertTriangle className="size-5 text-[#EF4444]" data-api-unique-id='frontendloginview-r79dc7419e785e5eb-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
                 <AlertTitle className="text-[#F1F5F9] font-header tracking-tight truncate" data-api-unique-id='frontendloginview-rc9f06055c134e721-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                  Authentication Notice
+                  إشعار المصادقة
                 </AlertTitle>
                 <AlertDescription className="text-[#94A3B8] font-body line-clamp-2 mt-1.5 leading-relaxed" data-api-unique-id='frontendloginview-rdf1967a234ece273-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                   {state.displayStatusMessage}
@@ -163,17 +163,17 @@ export const FrontendLoginView = ({
                 {!state.requires2FA ? <>
                     <div className="space-y-2" data-api-unique-id='frontendloginview-rf056214115ee170e-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                       <Label htmlFor="accountInput" className="font-body text-xs font-medium text-[#94A3B8] uppercase tracking-wider truncate block ms-1" data-api-unique-id='frontendloginview-r90541733d9853de3-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                        Node Identification (ID)
+                        رقم تعريف الموظف (ID)
                       </Label>
                       <div className="relative flex items-center" data-api-unique-id='frontendloginview-r315983f8ea22d1cc-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                         <User className="absolute start-4 size-5 text-[#94A3B8] pointer-events-none shrink-0" strokeWidth={1.5} data-api-unique-id='frontendloginview-r19e3ff6c1c312adb-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
-                        <Input suppressHydrationWarning id="accountInput" data-auto="account" type="text" value={state.formState.accountuser_account} onChange={e => handlers.handleFormFieldChange('accountuser_account', e.target.value)} placeholder="e.g. OPR-9921" required className="ps-12 pe-4 h-12 bg-[#0F172A] border border-[#334155] text-[#E2E8F0] font-body text-base placeholder:text-[#334155] focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:border-transparent rounded-[12px] transition-all w-full shadow-inner" data-api-unique-id='frontendloginview-rde169a4604167819-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
+                        <Input suppressHydrationWarning id="accountInput" data-auto="account" type="text" value={state.formState.accountuser_account} onChange={e => handlers.handleFormFieldChange('accountuser_account', e.target.value)} placeholder="مثال: OPR-9921" required className="ps-12 pe-4 h-12 bg-[#0F172A] border border-[#334155] text-[#E2E8F0] font-body text-base placeholder:text-[#334155] focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:border-transparent rounded-[12px] transition-all w-full shadow-inner" data-api-unique-id='frontendloginview-rde169a4604167819-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
                       </div>
                     </div>
                     
                     <div className="space-y-2" data-api-unique-id='frontendloginview-r6fa371a799a4263c-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                       <Label htmlFor="passwordInput" className="font-body text-xs font-medium text-[#94A3B8] uppercase tracking-wider truncate block ms-1" data-api-unique-id='frontendloginview-r763c9abca24ce6ef-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                        Cryptographic Key
+                        مفتاح التشفير (كلمة المرور)
                       </Label>
                       <div className="relative flex items-center" data-api-unique-id='frontendloginview-r07ae373f3a20f269-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                         <Key className="absolute start-4 size-5 text-[#94A3B8] pointer-events-none shrink-0" strokeWidth={1.5} data-api-unique-id='frontendloginview-r2d1026213ab7d009-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
@@ -183,14 +183,14 @@ export const FrontendLoginView = ({
                   </> : <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-300" data-api-unique-id='frontendloginview-racf7ddd47663d235-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                     <Label htmlFor="twoFactorInput" className="font-body text-xs font-medium text-[#F59E0B] uppercase tracking-wider truncate block ms-1 flex items-center gap-2" data-api-unique-id='frontendloginview-re467c1ae8e3d4bc8-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                       <Zap className="size-3" strokeWidth={2} data-api-unique-id='frontendloginview-r8e07019d0771a419-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
-                      Required: 2FA Telemetry Sync
+                      مطلوب: مزامنة المصادقة الثنائية
                     </Label>
                     <div className="relative flex items-center" data-api-unique-id='frontendloginview-r3c7e883450c00b21-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                       <Database className="absolute start-4 size-5 text-[#94A3B8] pointer-events-none shrink-0" strokeWidth={1.5} data-api-unique-id='frontendloginview-r9c43481577d5cdb4-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
                       <Input suppressHydrationWarning id="twoFactorInput" data-auto="captcha" type="text" value={state.formState.accountuser_twoFactorCode} onChange={e => handlers.handleFormFieldChange('accountuser_twoFactorCode', e.target.value)} placeholder="000-000" required className="ps-12 pe-4 h-14 bg-[#0F172A] border border-[#F59E0B]/50 text-[#F59E0B] font-body text-lg placeholder:text-[#334155] focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:border-transparent rounded-[12px] transition-all tracking-[0.3em] w-full shadow-[0_0_15px_rgba(245,158,11,0.1)_inset]" data-api-unique-id='frontendloginview-r1c2d2d72703bcff2-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
                     </div>
                     <p className="font-body text-[11px] text-[#94A3B8] mt-2 ms-1 truncate" data-api-unique-id='frontendloginview-rc6181bd3e9b06f46-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                      Enter the 6-digit code from your authenticator device.
+                      أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة الخاص بك.
                     </p>
                   </div>}
               </fieldset>
@@ -201,7 +201,7 @@ export const FrontendLoginView = ({
                 {/* Primary Action Button (Pill shape mandatory) */}
                 <Button suppressHydrationWarning type="submit" data-auto="submit" disabled={state.isSubmitting} className="w-full h-12 rounded-full bg-[#F59E0B] text-[#111827] hover:bg-[#FCD34D] hover:shadow-[0_0_24px_-4px_rgba(245,158,11,0.5)] border border-transparent focus-visible:ring-2 focus-visible:ring-[#F59E0B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#111827] font-body font-bold text-sm uppercase tracking-wide transition-all duration-300 shrink-0 group flex items-center justify-center gap-2 relative overflow-hidden" data-api-unique-id='frontendloginview-rd61087af1ef9c810-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                   <span className="truncate relative z-10" data-api-unique-id='frontendloginview-rf91147b71cf71ee4-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                    {state.isSubmitting ? 'Establishing Connection...' : 'Initialize Session'}
+                    {state.isSubmitting ? 'جاري إنشاء الاتصال...' : 'بدء الجلسة'}
                   </span>
                   {!state.isSubmitting && <ChevronRight className="size-5 shrink-0 transition-transform duration-300 rtl:rotate-180 group-hover:translate-x-1 rtl:group-hover:-translate-x-1 relative z-10" strokeWidth={2} data-api-unique-id='frontendloginview-rd9cab316baed2b53-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />}
                 </Button>
@@ -209,11 +209,11 @@ export const FrontendLoginView = ({
                 {/* Secondary Actions (Pill shape mandatory) */}
                 <div className="flex flex-wrap items-center justify-center gap-3 w-full shrink-0" data-api-unique-id='frontendloginview-r7a5c2d1b41ba1a03-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
                   <Button suppressHydrationWarning type="button" variant="ghost" onClick={handlers.handleForgotPassword} disabled={state.isSubmitting} className="rounded-full bg-transparent text-[#94A3B8] hover:bg-[#1E293B] hover:text-[#E2E8F0] border border-[#334155]/50 font-body text-xs h-9 px-4 transition-colors truncate max-w-[45%]" data-api-unique-id='frontendloginview-r3f80c102e26c9e80-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                    Reset Key
+                    إعادة تعيين المفتاح
                   </Button>
                   <div className="w-1 h-1 rounded-full bg-[#334155] shrink-0" data-api-unique-id='frontendloginview-r47a1138644dcc648-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView' />
                   <Button suppressHydrationWarning type="button" variant="ghost" onClick={handlers.handleRegister} disabled={state.isSubmitting} className="rounded-full bg-transparent text-[#94A3B8] hover:bg-[#1E293B] hover:text-[#E2E8F0] border border-[#334155]/50 font-body text-xs h-9 px-4 transition-colors truncate max-w-[45%]" data-api-unique-id='frontendloginview-rd4208b342a7cb81e-s4170596254' data-api-unique-page-name='src/frontend/components/FrontendLoginView'>
-                    Request Access
+                    طلب وصول جديد
                   </Button>
                 </div>
 

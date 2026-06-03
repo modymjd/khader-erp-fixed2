@@ -4,11 +4,11 @@ import { Toaster } from 'sonner';
 import { Suspense } from 'react';
 import { header, body } from './font';
 
-const siteTitle = process.env.NEXT_PUBLIC_SITE_TITLE ?? 'Shop Demo';
+const siteTitle = process.env.NEXT_PUBLIC_SITE_TITLE ?? 'نظام خضر ERP';
 
 export const metadata = {
   title: siteTitle,
-  description: 'E-commerce shop demo',
+  description: 'نظام إدارة الموارد لشركة خضر',
   icons: {
     icon: [
       {
@@ -46,7 +46,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${header.variable} ${body.variable}`} style={{
+    <html lang="ar" dir="rtl" className={`${header.variable} ${body.variable}`} style={{
       backgroundColor: '#fff',
       color: 'rgba(0, 0, 0, 0.85)'
     }}>
@@ -61,7 +61,7 @@ export default function RootLayout({
       <body suppressHydrationWarning className={`${header.className} ${body.className} antialiased`}>
         <Providers>
           <Toaster position="top-center" richColors offset="100px" />
-          <Suspense fallback={<div>Loading...</div>}>
+          <Suspense fallback={<div>جاري التحميل...</div>}>
             {children}
           </Suspense>
         </Providers>
