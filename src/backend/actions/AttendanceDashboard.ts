@@ -89,6 +89,21 @@ export interface GetExceptionsListOutput {
   exceptions: AttendanceExceptionItem[]
 }
 
+export interface SearchEmployeesInput {
+  query: string
+}
+
+export interface SearchEmployeesOutput {
+  employees: {
+    id: string
+    fullName: string
+    employeeCode: string
+    department: string
+    position: string
+    avatar: string | null
+  }[]
+}
+
 export interface ProcessCheckInInput {
   identifier: string            // Employee Code or QR Code
   method: AttendanceMethod      // 'MANUAL' or 'QR'
@@ -292,6 +307,49 @@ export const getExceptionsList = requireRole([UserRole.ADMIN, UserRole.HR_MANAGE
     }
 
     return { exceptions }
+  })
+)
+
+/**
+ * البحث عن الموظفين بالاسم أو الكود لتسهيل الاختيار اليدوي
+ */
+export const searchEmployees = requireRole([UserRole.ADMIN, UserRole.HR_MANAGER])(
+  withResult(async (input: SearchEmployeesInput): Promise<SearchEmployeesOutput> => {
+    const { query } = input
+
+    if (!query || query.length < 2) {
+      return { employees: [] }
+    }
+
+    const employees = await prisma.employee.findMany({
+      where: {
+        OR: [
+          { fullName: { contains: query } },
+          { employeeCode: { contains: query } }
+        ],
+        status: 'ACTIVE'
+      },
+      select: {
+        id: true,
+        fullName: true,
+        employeeCode: true,
+        department: true,
+        position: true,
+        profileImageUrl: true
+      },
+      take: 10
+    })
+
+    return {
+      employees: employees.map(e => ({
+        id: e.id,
+        fullName: e.fullName,
+        employeeCode: e.employeeCode,
+        department: e.department,
+        position: e.position,
+        avatar: e.profileImageUrl
+      }))
+    }
   })
 )
 
